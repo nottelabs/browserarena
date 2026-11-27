@@ -56,7 +56,9 @@ async function startFixtureServer(): Promise<{ url: string; close: () => Promise
   const server = http.createServer((req, res) => {
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     if (req.url === "/image.png") {
-      res.writeHead(200, { "content-type": "image/png" }).end();
+      // Extraction must not wait for an image to finish, and teardown must
+      // release the browser's request before waiting for the server to close.
+      res.writeHead(200, { "content-type": "image/png" }).flushHeaders();
       return;
     }
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
@@ -127,7 +129,7 @@ test("extract keeps article links whether the href is absolute or relative", asy
     assert.equal(article.imageCount, 1);
     assert.ok(article.wordCount > 0);
   } finally {
-    await server.close();
     await browser.close();
+    await server.close();
   }
 });
