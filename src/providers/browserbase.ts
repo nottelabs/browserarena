@@ -3,6 +3,50 @@ import { PROXY_COUNTRIES } from "../benchmarks/proxy-get/schema.js";
 import { requireEnv } from "../utils/env.js";
 import { Browserbase } from "@browserbasehq/sdk";
 
+/** Basic ISO BMFF integrity checks, including Browserbase's fragmented MP4s. */
+function assertVideoMp4(data: Buffer): void {
+  const invalid = (): never => { throw new Error("Browserbase recording download is not a complete video MP4"); };
+  type Box = { type: string; start: number; end: number };
+  const boxes = (start: number, end: number): Box[] => {
+    const result: Box[] = [];
+    while (start < end) {
+      if (end - start < 8) invalid();
+      let size = data.readUInt32BE(start);
+      let header = 8;
+      if (size === 1) {
+        if (end - start < 16) invalid();
+        size = Number(data.readBigUInt64BE(start + 8));
+        header = 16;
+      } else if (size === 0) size = end - start;
+      if (!Number.isSafeInteger(size) || size < header || size > end - start) invalid();
+      result.push({ type: data.toString("ascii", start + 4, start + 8), start: start + header, end: start + size });
+      start += size;
+    }
+    return result;
+  };
+  const children = (parent: Box, type: string) => boxes(parent.start, parent.end).filter(box => box.type === type);
+  const top = boxes(0, data.length);
+  if (top[0]?.type !== "ftyp" || top[0].end - top[0].start < 8 || !top.some(box => box.type === "mdat" && box.end > box.start)) invalid();
+  let video = false;
+  for (const moov of top.filter(box => box.type === "moov")) {
+    for (const trak of children(moov, "trak")) {
+      for (const mdia of children(trak, "mdia")) {
+        const handlers = children(mdia, "hdlr");
+        if (!handlers.some(box => box.end - box.start >= 24 && data.toString("ascii", box.start + 8, box.start + 12) === "vide")) continue;
+        for (const minf of children(mdia, "minf")) {
+          for (const stbl of children(minf, "stbl")) {
+            const descriptions = children(stbl, "stsd");
+            video ||= descriptions.some(box => box.end - box.start >= 8
+              && data.readUInt32BE(box.start + 4) > 0
+              && boxes(box.start + 8, box.end).length === data.readUInt32BE(box.start + 4));
+          }
+        }
+      }
+    }
+  }
+  if (!video) invalid();
+}
+
 export class BrowserbaseProvider implements ProviderClient {
   readonly name = "BROWSERBASE";
   readonly proxyCountries = PROXY_COUNTRIES;
@@ -98,9 +142,7 @@ export class BrowserbaseProvider implements ProviderClient {
       } catch {
         throw new Error(`Browserbase recording page ${page.pageId} MP4 transfer failed (${downloadSignal.aborted ? "transfer deadline exceeded" : "body read error"})`);
       }
-      if (data.length < 12 || data.toString("ascii", 4, 8) !== "ftyp") {
-        throw new Error("Browserbase recording download is not a nonempty MP4");
-      }
+      assertVideoMp4(data);
       files.push({ data, extension: downloads.length === 1 ? ".mp4" : `.page-${page.pageId}.mp4` });
     }
     return { ...files[0], format: "mp4", ...(files.length > 1 ? { additionalFiles: files.slice(1) } : {}) };

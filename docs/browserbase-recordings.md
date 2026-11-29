@@ -12,6 +12,9 @@ release request. The completed MP4s share a separate 30-second transfer deadline
 API errors, failed
 assembly, missing pages or URLs, and empty or non-MP4 downloads fail the run.
 Pending assembly is never returned as a successful recording.
+Downloaded files must have complete MP4 boxes, a declared video track with a
+sample description, and nonempty media data. This checks the container structure;
+video decoding is verified separately when gathering real-session evidence.
 
 Single-tab recordings are saved as `YYYY-MM-DD.mp4`. Multi-tab recordings save
 every tab as `YYYY-MM-DD.page-<pageId>.mp4`. Each Browserbase session gets its own

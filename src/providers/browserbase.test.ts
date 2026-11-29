@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
+import { readFileSync } from "node:fs";
 import test, { type TestContext } from "node:test";
 import Browserbase from "@browserbasehq/sdk";
 import { BrowserbaseProvider } from "./browserbase.js";
 
-const video = Buffer.from([0, 0, 0, 24, ...Buffer.from("ftypisom"), 0, 0, 0, 0]);
+// Generated black H.264 frames, never a recording from a real service session.
+const video = readFileSync(new URL("./fixtures/browserbase.mp4", import.meta.url));
 const downloadUrl = "https://cdn.example/recording.mp4?token=private-fixture";
 const page = (status = "COMPLETED", pageId = "0") => ({ pageId, status, downloadUrl });
 
@@ -114,7 +116,7 @@ test("Browserbase rejects empty/non-MP4 downloads and redacts signed URLs on tra
   for (const body of [Buffer.alloc(0), Buffer.from("<html>not a recording</html>")]) {
     const { provider } = fixture(t, [{ body: { status: "COMPLETED" } }, { body: { downloads: [page()] } }]);
     t.mock.method(globalThis, "fetch", async () => new Response(body));
-    await assert.rejects(provider.downloadRecording("session-1"), /not a nonempty MP4/);
+    await assert.rejects(provider.downloadRecording("session-1"), /not a complete video MP4/);
   }
   const { provider } = fixture(t, [{ body: { status: "COMPLETED" } }, { body: { downloads: [page()] } }]);
   t.mock.method(globalThis, "fetch", async () => { throw new Error(downloadUrl); });
@@ -123,6 +125,23 @@ test("Browserbase rejects empty/non-MP4 downloads and redacts signed URLs on tra
     assert.equal((e as Error).cause, undefined);
     return true;
   });
+});
+
+test("Browserbase rejects truncated MP4 boxes, missing video tracks, and absent media", async t => {
+  const oldFixture = Buffer.from([0, 0, 0, 24, ...Buffer.from("ftypisom"), 0, 0, 0, 0]);
+  const noVideo = Buffer.from(video);
+  const handler = noVideo.indexOf(Buffer.from("vide"));
+  assert.ok(handler > 0);
+  noVideo.write("soun", handler, "ascii");
+  const noMedia = Buffer.from(video);
+  const media = noMedia.indexOf(Buffer.from("mdat"));
+  assert.ok(media > 0);
+  noMedia.write("free", media, "ascii");
+  for (const body of [oldFixture, video.subarray(0, video.length - 1), noVideo, noMedia]) {
+    const { provider } = fixture(t, [{ body: { status: "COMPLETED" } }, { body: { downloads: [page()] } }]);
+    t.mock.method(globalThis, "fetch", async () => new Response(body));
+    await assert.rejects(provider.downloadRecording("session-1"), /not a complete video MP4/);
+  }
 });
 
 test("Browserbase gives completed assembly a fresh bounded transfer budget and preserves safe CDN errors", async t => {
