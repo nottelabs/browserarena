@@ -67,6 +67,8 @@ export interface ProviderClient {
   /** Provider-metered traffic, when available after release. */
   getProxyBytes?(id: string): Promise<number | null>;
 
+  /** Reject recording requests before creating sessions when set. */
+  readonly recordingUnsupportedReason?: string;
   /** Called before CDP connect to begin recording (only needed for providers with explicit start). */
   startRecording?(sessionId: string): Promise<string | void>;
   /** Called after session work is done but before release (only for explicit stop). */
