@@ -1,0 +1,9 @@
+{
+  "region": "us-west-1",
+  "instance_type": "t3.small",
+  "cloud": "aws",
+  "os": "linux x64",
+  "node_version": "v22.22.2",
+  "started_at": "2026-12-03T06:03:31.769Z",
+  "finished_at": "2026-12-03T06:06:58.808Z"
+}
