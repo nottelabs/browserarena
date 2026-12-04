@@ -423,7 +423,7 @@ test("five provider presets explicitly enable native solving and disable SDK req
     const session = await create(name); assert.equal(session.id, "owned-id"); assert.equal(session.solve, undefined); await session.release();
   }
   assert.ok(!requests.some(r => r.url.includes("/page/execute")), "Notte relies on its automatic solver only");
-  assert.equal(creations.find(c => c.stealth).headless, true);
+  assert.equal(creations.find(c => c.stealth).headless, false);
   assert.equal(creations.find(c => c.browserSettings).browserSettings.solveCaptchas, true);
   assert.equal(creations.find(c => c.solveCaptcha).useProxy, true);
   assert.equal(JSON.parse(requests.find(r => r.url.includes("notte.cc/sessions/start")).options.body).solve_captchas, true);
