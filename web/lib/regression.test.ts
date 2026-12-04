@@ -15,12 +15,17 @@ import { loadHistoricalLeaderboard } from "./data";
 import type { HistoricalProviderPoint } from "./data-shared";
 import {
   breachingMetricsAt,
+  escalatedMetricsAt,
   evaluateSeries,
   DEFAULT_CONFIG,
   type MetricKey,
+  type RegressionConfig,
 } from "./regression";
 
 const CONCURRENCY = 1;
+
+// The rules as first calibrated: 2 of 3 run-days, no one-day fast path.
+const NO_FAST_PATH: Partial<RegressionConfig> = { fastPath: false };
 
 // The cron commits new results every day. Freeze the history at the date these
 // assertions were calibrated on, so tomorrow's run cannot change the backtest.
@@ -28,48 +33,68 @@ const SNAPSHOT_DATE = "2026-09-09";
 
 async function pointsFor(
   provider: string,
-  snapshotDate = SNAPSHOT_DATE
+  snapshotDate = SNAPSHOT_DATE,
+  concurrency = CONCURRENCY
 ): Promise<HistoricalProviderPoint[]> {
-  const history = await loadHistoricalLeaderboard("hello-browser", CONCURRENCY);
+  const history = await loadHistoricalLeaderboard("hello-browser", concurrency);
   const series = history.providers.find((p) => p.provider === provider);
   assert.ok(series, `no history for ${provider}`);
   return series.points.filter((p) => p.date <= snapshotDate);
 }
 
 /** Replays the edge-triggered dedup and returns "<date>/<metrics>" per open event. */
-function openEvents(points: HistoricalProviderPoint[]): string[] {
+function openEvents(
+  points: HistoricalProviderPoint[],
+  config?: Partial<RegressionConfig>
+): string[] {
   const events: string[] = [];
   for (let i = 0; i < points.length; i++) {
-    const today = breachingMetricsAt(points, i);
+    const today = breachingMetricsAt(points, i, config);
     if (today === null) continue;
-    const yesterday = breachingMetricsAt(points, i - 1);
+    const yesterday = breachingMetricsAt(points, i - 1, config);
     const opened = [...today].filter((m) => !yesterday?.has(m));
     if (opened.length) events.push(`${points[i].date}/${opened.join("+")}`);
   }
   return events;
 }
 
-function breachingOn(points: HistoricalProviderPoint[], date: string): Set<MetricKey> | null {
+function breachingOn(
+  points: HistoricalProviderPoint[],
+  date: string,
+  config?: Partial<RegressionConfig>
+): Set<MetricKey> | null {
   const index = points.findIndex((p) => p.date === date);
   assert.ok(index >= 0, `no run on ${date}`);
-  return breachingMetricsAt(points, index);
+  return breachingMetricsAt(points, index, config);
 }
 
-test("Notte: the 2026-09-05 release regression opens exactly one alert, on 09-06", async () => {
+test("Notte: the 2026-09-05 release regression opens exactly one alert", async () => {
   const points = await pointsFor("NOTTE");
 
-  // The whole incident produces ONE Slack message, not one per day for five days.
-  assert.deepEqual(openEvents(points), ["2026-08-20/goto", "2026-09-06/release"]);
+  // The whole incident produces ONE Slack message, not one per day for five
+  // days. The fast path opens it on its first day (25ms -> 1071ms); 2 of 3
+  // alone opened it a day later. It also opens the 08-29 spike (below).
+  assert.deepEqual(openEvents(points), [
+    "2026-08-20/goto",
+    "2026-08-29/creation+goto",
+    "2026-09-05/release",
+  ]);
+  assert.deepEqual(openEvents(points, NO_FAST_PATH), ["2026-08-20/goto", "2026-09-06/release"]);
 });
 
-test("Notte: 2026-08-29 one-day spike does not alert", async () => {
+test("Notte: 2026-08-29 one-day spike alerts on the day and recovers the next", async () => {
   const points = await pointsFor("NOTTE");
 
-  // creation 132 -> 960, goto 85 -> 622, back to normal on 08-30. A
-  // day-over-day check fires here; K-of-N does not, because the neighbouring
-  // days are clean and only 1 of 3 recent days breaches.
+  // creation 132 -> 960, goto 85 -> 622, back to normal on 08-30. 2 of 3 alone
+  // stays silent here. The fast path reports it the same day, and it closes on
+  // 08-30: the price of not waiting a day on a 770ms run (2026-12-04), accepted
+  // on purpose.
+  assert.deepEqual([...breachingOn(points, "2026-08-29")!].sort(), ["creation", "goto"]);
+  for (const date of ["2026-08-30", "2026-08-31"]) {
+    assert.deepEqual([...breachingOn(points, date)!], [], `still open on ${date}`);
+  }
   for (const date of ["2026-08-29", "2026-08-30", "2026-08-31"]) {
-    assert.deepEqual([...breachingOn(points, date)!], [], `alerted on ${date}`);
+    assert.deepEqual([...breachingOn(points, date, NO_FAST_PATH)!], [], `2 of 3 alerted on ${date}`);
   }
 });
 
@@ -80,13 +105,38 @@ test("Notte: 2026-09-01 connect blip does not alert", async () => {
   }
 });
 
-test("Notte: onset day 2026-09-05 is not enough on its own", async () => {
+test("Notte: onset day 2026-09-05 needs the fast path", async () => {
   const points = await pointsFor("NOTTE");
 
-  // 1 of 3 recent days breaching. This is the deliberate 24h detection floor:
-  // with one run per day, K=2 cannot resolve faster. Do not add a "huge jump"
-  // K=1 fast path — it would also fire on the 08-29 spike.
-  assert.deepEqual([...breachingOn(points, "2026-09-05")!], []);
+  // 1 of 3 recent days breaching, so 2 of 3 waits a day. The jump (25ms ->
+  // 1071ms) clears the fast path's 2x and 300ms.
+  assert.deepEqual([...breachingOn(points, "2026-09-05")!], ["release"]);
+  assert.deepEqual([...breachingOn(points, "2026-09-05", NO_FAST_PATH)!], []);
+});
+
+test("Notte: the 2026-12-04 one-day jump opens on the day it ran", async () => {
+  // c1 total 327ms -> 770ms and c10 creation 303ms -> 801ms, both on one run.
+  // No phase clears the fast path at c1, so the c1 alert names the total.
+  const c1 = await pointsFor("NOTTE", "2026-12-04", 1);
+  assert.deepEqual([...breachingOn(c1, "2026-12-04")!], ["total"]);
+  assert.deepEqual([...breachingOn(c1, "2026-12-04", NO_FAST_PATH)!], []);
+
+  const series = evaluateSeries(
+    c1,
+    { provider: "NOTTE", displayName: "Notte", concurrency: 1 },
+    new Date("2026-12-04T12:00:00Z")
+  );
+  const total = series.breaches.find((b) => b.metric === "total");
+  assert.ok(total, "expected a total breach");
+  assert.equal(total.fast, true);
+  // The alert quotes the run that jumped, not the 3-day median around it.
+  assert.equal(Math.round(total.latest), 770);
+  assert.ok(total.ratio >= DEFAULT_CONFIG.fastRatio, `ratio ${total.ratio}`);
+
+  const c10 = await pointsFor("NOTTE", "2026-12-04", 10);
+  const c10Breaches = breachingOn(c10, "2026-12-04")!;
+  assert.ok(c10Breaches.has("creation"), "expected c10 creation to open");
+  assert.ok(!breachingOn(c10, "2026-12-03")!.has("creation"), "creation was not open the day before");
 });
 
 test("Notte: from 09-06 the release breach stays open and is not re-alerted", async () => {
@@ -100,9 +150,15 @@ test("Notte: from 09-06 the release breach stays open and is not re-alerted", as
     );
   }
 
-  // Only 09-06 is an *edge*; the rest are silent.
-  const after0906 = openEvents(points).filter((e) => e > "2026-09-06/z");
-  assert.deepEqual(after0906, []);
+  // The breach opened on 09-05; the rest are silent.
+  const after0905 = openEvents(points).filter((e) => e > "2026-09-05/z");
+  assert.deepEqual(after0905, []);
+
+  // It stays at the same level, so it is never reported as worse either.
+  for (const date of ["2026-09-06", "2026-09-07", "2026-09-08", "2026-09-09"]) {
+    const index = points.findIndex((p) => p.date === date);
+    assert.deepEqual(escalatedMetricsAt(points, index), [], `escalated on ${date}`);
+  }
 });
 
 test("Notte: the alert names the culprit phase, not the derived total", async () => {
@@ -252,6 +308,70 @@ test("onset reaches back past the recent window when the latest day is clean", a
   assert.ok(creation, "expected creation to be breached");
   assert.equal(creation.onsetDate, "2026-01-11");
   assert.equal(creation.breachAgeDays, 3);
+});
+
+function synthetic(template: HistoricalProviderPoint, creations: number[]): HistoricalProviderPoint[] {
+  return creations.map((creation, i) => ({
+    ...template,
+    date: `2026-01-${String(i + 1).padStart(2, "0")}`,
+    lastEntryAt: undefined,
+    medianCreationMs: creation,
+  }));
+}
+
+function escalationsByDay(points: HistoricalProviderPoint[]): string[] {
+  return points.flatMap((p, i) =>
+    escalatedMetricsAt(points, i).map(
+      (e) => `${p.date}/${e.metric} ${e.previousWorst}->${e.latest} since ${e.onsetDate}`
+    )
+  );
+}
+
+test("an open regression that keeps getting worse is reported again", async () => {
+  const template = (await pointsFor("NOTTE"))[0];
+  // Opens at 300 (2 of 3 on day 12), holds, then 500, 520 and 800.
+  const points = synthetic(template, [
+    ...Array(10).fill(100),
+    300, 300, 300, 300,
+    500, // 1.67x and +200 over the worst day so far: worse
+    520, // under 1.5x of 500: quiet
+    800, // 1.54x and +280 over 520: worse again
+  ]);
+
+  assert.deepEqual(openEvents(points), ["2026-01-12/creation"]);
+  assert.deepEqual(escalationsByDay(points), [
+    "2026-01-15/creation 300->500 since 2026-01-12",
+    "2026-01-17/creation 520->800 since 2026-01-12",
+  ]);
+});
+
+test("escalation compares with the runs that opened the breach", async () => {
+  const template = (await pointsFor("NOTTE"))[0];
+  // 390 is under the fast path (+290), so the breach opens on 180 (2 of 3).
+  // 300 is worse than 180 but not than 390: quiet.
+  const points = synthetic(template, [...Array(10).fill(100), 390, 180, 300]);
+  assert.deepEqual(openEvents(points), ["2026-01-12/creation"]);
+  assert.deepEqual(escalationsByDay(points), []);
+
+  // A closed episode's peak does not count: 1000 opens and recovers, 400 opens
+  // again (2 of 3 with the 1000 run), and 650 is worse than this episode's 400.
+  const again = synthetic(template, [...Array(10).fill(100), 1000, 100, 400, 650]);
+  assert.deepEqual(openEvents(again), ["2026-01-11/creation", "2026-01-13/creation"]);
+  assert.deepEqual(escalationsByDay(again), ["2026-01-14/creation 400->650 since 2026-01-13"]);
+});
+
+test("escalation needs an open breach the day before", async () => {
+  const template = (await pointsFor("NOTTE"))[0];
+
+  // A fast-path open is an open event, not an escalation, even when it is huge.
+  const jump = synthetic(template, [...Array(10).fill(100), 100, 100, 2000]);
+  assert.deepEqual(openEvents(jump), ["2026-01-13/creation"]);
+  assert.deepEqual(escalationsByDay(jump), []);
+
+  // Small absolute steps on a fast metric stay quiet: 80 -> 120 is 1.5x but +40.
+  const small = synthetic(template, [...Array(10).fill(20), 80, 80, 80, 120]);
+  assert.deepEqual(openEvents(small), ["2026-01-12/creation"]);
+  assert.deepEqual(escalationsByDay(small), []);
 });
 
 test("no-data series is unknown, not a false alarm", () => {

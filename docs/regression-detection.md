@@ -29,7 +29,7 @@ UptimeRobot alert on it with no custom code:
 |---|---|---|
 | `ok` | 200 | within baseline |
 | `unknown` | 200 | not enough history to judge — **never pages** |
-| `degraded` | 503 | a sustained regression |
+| `degraded` | 503 | a sustained regression, or one run over the fast-path thresholds |
 | `stale` | 503 | no results for >36h — the cron is probably dead |
 
 Every response also carries `X-Health-Status` and `X-Health-Age-Hours` for
@@ -84,6 +84,19 @@ So a metric is only in breach when **all** of the following hold:
   absolute floor alone fires on anything slow but stable.
 - **Enough history** — under 7 baseline days reports `unknown`, which never pages.
 
+Two rules sit on top of that:
+
+- **Fast path** — a latency metric also breaches on the latest run-day alone
+  when that run is `≥ 2×` the baseline **and** `≥ 300ms` above it. The message
+  quotes that run's value and says it is not yet confirmed by a second day. If
+  the next day is back to normal, the breach closes with a recovery message.
+- **Escalation** — a latency breach that was already open the day before is
+  reported again, as a "Worse" message, when the latest run is `≥ 1.5×` **and**
+  `≥ 100ms` above the worst day of the episode so far. Comparing with the worst
+  day, not the day it opened, keeps this stateless: each escalation raises the
+  bar for the next one, and a regression that stays at one level is reported
+  once.
+
 Windows are counted in *run-days*, not calendar days: providers have gaps, and
 calendar arithmetic would silently produce short windows on either side of one.
 
@@ -94,18 +107,29 @@ Success rate breaches on a drop of ≥5 points that also lands below 95%.
 Staleness (>36h since the last recorded run) outranks `degraded`: if the cron
 died, the latency numbers are stale too and the actionable fact is the cron.
 
-### The 24-hour detection floor is deliberate
+### Why there is a fast path
 
 With one benchmark run per day, `2 of 3` cannot resolve faster than one day
-after onset. **Do not add a "fire immediately on a huge jump" K=1 fast path.**
-It would catch 09-05 a day earlier, but it would also fire on the 08-29 spike
-(creation 6.6×, goto 7.1×) — precisely the case we are required to suppress.
+after onset. Until 2026-12-04 there was no fast path, so one-day spikes like
+2026-08-29 (creation 132ms → 960ms, goto 85ms → 622ms) stayed silent. Then a
+2026-12-04 run went from 327ms to 770ms total at c1 (and 303ms → 801ms creation
+at c10) and nobody heard about it. A jump that large is worth a message the
+same day even if it turns out to be one bad run, so the fast path was added and
+the 08-29 spike now alerts too. Its thresholds (2× and 300ms) are well above the
+`2 of 3` ones, so day-to-day noise stays quiet.
 
 ### Calibration
 
-Replayed over all 121 run-days of Notte history, these thresholds produce
-**two** alerts: `2026-08-20/goto` and `2026-09-06/release`. The 09-05 regression
-is caught one day after onset; 08-29 and 09-01 stay silent.
+Replayed over Notte's c1 history up to 2026-09-09 (121 run-days), these
+thresholds produce **three** alerts: `2026-08-20/goto`, `2026-08-29/creation+goto`
+(fast path, closed the next day) and `2026-09-05/release` (fast path, on the day
+of onset). Without the fast path it was two: `2026-08-20/goto` and
+`2026-09-06/release`. 09-01 stays silent either way.
+
+Up to 2026-12-04, the fast path adds two c1 alerts (08-29 and 12-04) and five
+c10 ones (07-31, 08-05, 08-29, 09-18, 12-04; all session creation), and moves
+09-05 a day earlier at both levels. Escalation fires on none of that history: no
+open regression has got 1.5× worse after its first message.
 
 `web/lib/regression.test.ts` pins this. If you change a threshold, that test
 tells you which historical incidents you started or stopped catching — treat a
@@ -127,7 +151,8 @@ Dedup is **edge-triggered and stateless**: the detector is a pure function of
 committed data, so diffing "what is breaching today" against "what was
 breaching yesterday" yields exact open/close events. No state file, no
 commit-back to `main` (which would race the runners' push-retry loop), nothing
-to evict. The five-day Notte incident produces exactly one message.
+to evict. The five-day Notte incident produces exactly one message. Escalations use the
+same idea: today's breaches against the episode's earlier days.
 
 Several pushes land under `results/` each day (proxy-get batches, throughput
 runs, the second region), and each one re-runs the detector on the same latest
@@ -139,7 +164,7 @@ unchanged.
 
 | Trigger | Mode | Purpose |
 |---|---|---|
-| push to `main` touching `results/**` | `edge` | new regressions and recoveries |
+| push to `main` touching `results/**` | `edge` | new regressions, regressions getting worse, and recoveries |
 | daily cron, 12:00 UTC | `staleness` | dead cron — no commit means no push event |
 | Monday cron, 13:00 UTC | `digest` | backstop for an edge lost to a missed run |
 

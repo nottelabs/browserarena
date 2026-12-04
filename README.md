@@ -281,9 +281,9 @@ Notte session release 26ms -> 1.07s (41.2x) since 2026-09-05
 
 Use the `www.` host: the apex 307-redirects, and monitors that don't follow redirects misread the 307.
 
-A metric only counts as regressed when **2 of the last 3 run-days** exceed the baseline by **both** 1.5x and 50ms. That combination is what separates a sustained step change from a one-day spike; a day-over-day check fires on the noise and still misses the real thing. `.github/workflows/regression-alert.yml` posts open/close events to Slack, deduped so one incident is one message.
+A metric only counts as regressed when **2 of the last 3 run-days** exceed the baseline by **both** 1.5x and 50ms. That combination is what separates a sustained step change from a one-day spike; a day-over-day check fires on the noise and still misses the real thing. A latency jump of 2x and 300ms on a single run opens a breach the same day, and an open breach is reported again when it gets 1.5x and 100ms worse than its worst day so far. `.github/workflows/regression-alert.yml` posts these events to Slack, deduped so one incident is one message, plus one per escalation.
 
-See [docs/regression-detection.md](docs/regression-detection.md) for the thresholds, the calibration against real history, and why there is deliberately no fast path below 24 hours.
+See [docs/regression-detection.md](docs/regression-detection.md) for the thresholds, the calibration against real history, and why the one-day fast path exists.
 
 ## Analytics
 
