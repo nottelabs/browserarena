@@ -40,6 +40,8 @@ export interface RecordingResult {
   data: Buffer;
   format: "mp4" | "json" | "m3u8";
   extension: string;
+  /** Additional recorded tabs, using provider-assigned filename suffixes. */
+  additionalFiles?: { data: Buffer; extension: string }[];
 }
 
 export interface ProviderClient {
