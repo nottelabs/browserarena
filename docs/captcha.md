@@ -84,7 +84,7 @@ benchmark retries are disabled.
 
 | Provider | Native preset |
 | --- | --- |
-| Kernel | Headless stealth, default stealth ISP proxy |
+| Kernel | Headful stealth, default stealth ISP proxy |
 | Browserbase | Native solving, managed proxy, US East browser |
 | Browser Use | Default solving, US proxy, v4 browser API |
 | Steel | Native solving, managed proxy |

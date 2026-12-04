@@ -38,9 +38,9 @@ export function createProviders(load, env = process.env, request = fetch) {
     if (provider === "kernel") {
       const { default: Kernel } = load("@onkernel/sdk");
       const client = new Kernel({ apiKey: env.KERNEL_API_KEY, maxRetries: 0, timeout: 60_000 });
-      const data = await client.browsers.create({ stealth: true, headless: true, timeout_seconds: 300 });
+      const data = await client.browsers.create({ stealth: true, headless: false, timeout_seconds: 300 });
       return { id: data.session_id, cdpUrl: data.cdp_ws_url,
-        configuration: { stealth: true, headless: true, proxy: "stealth ISP default" },
+        configuration: { stealth: true, headless: false, proxy: "stealth ISP default" },
         release: () => client.browsers.deleteByID(data.session_id, { maxRetries: 0, timeout: 30_000 }) };
     }
     if (provider === "browser-use") {
