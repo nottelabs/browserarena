@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { track, type Benchmark } from "@/lib/analytics";
 import { PrefetchLinks, useBenchmarkNavigation } from "./benchmark-navigation";
 
@@ -32,6 +33,8 @@ export function RunDatePicker({
   runs?: { value: string; label: string }[];
 }) {
   const { pending, navigate } = useBenchmarkNavigation();
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => { setHydrated(true); }, []);
   if (!selectedDate) return null;
   const labels = new Map(runs?.map((run) => [run.value, run.label]));
   const options = runs ? runs.map((run) => run.value) : [...new Set(dates.length ? dates : [selectedDate])].sort().reverse();
@@ -48,7 +51,7 @@ export function RunDatePicker({
     <select
       aria-label="Run date"
       data-run-date=""
-      disabled={pending}
+      disabled={!hydrated || pending}
       value={options.includes(selectedDate) ? selectedDate : options[0]}
       onChange={(event) => {
         const params = new URLSearchParams(query);

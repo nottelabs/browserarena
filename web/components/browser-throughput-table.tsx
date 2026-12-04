@@ -278,7 +278,7 @@ export function BrowserThroughputTable({
                       )}
                       <Link
                         href={providerPath(p.provider) ?? withNotteUtm(p.url, "browser-throughput")}
-                        prefetch={providerPath(p.provider) ? true : undefined}
+                        prefetch={false}
                         onClick={(event) => event.stopPropagation()}
                         className="font-semibold text-[0.82rem] text-foreground hover:text-primary whitespace-nowrap"
                       >
