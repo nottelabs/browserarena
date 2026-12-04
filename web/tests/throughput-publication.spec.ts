@@ -1,5 +1,33 @@
 import { expect, test } from "@playwright/test";
 
+test("run date selection waits for hydration", async ({ page, request }) => {
+  const response = await request.get("/api/browser-throughput");
+  expect(response.ok()).toBeTruthy();
+  const { metadata: { publication } } = await response.json();
+  const otherDate = publication.dates.find((date: string) => date !== publication.latestCompleteDate);
+  expect(otherDate).toBeDefined();
+
+  let releaseScripts!: () => void;
+  const scripts = new Promise<void>((resolve) => { releaseScripts = resolve; });
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await scripts;
+    await route.continue();
+  });
+  try {
+    await page.goto("/throughput", { waitUntil: "commit" });
+    const picker = page.getByRole("combobox", { name: "Run date" });
+    await expect(picker).toBeVisible();
+    await expect(picker).toBeDisabled();
+    releaseScripts();
+    await expect(picker).toBeEnabled();
+    await picker.selectOption(otherDate);
+    await expect(page).toHaveURL(new RegExp(`date=${otherDate}`));
+    await expect(picker).toHaveValue(otherDate);
+  } finally {
+    releaseScripts();
+  }
+});
+
 test("throughput defaults to a complete day and labels selectable partial days", async ({ page, request }, testInfo) => {
   const response = await request.get("/api/browser-throughput");
   expect(response.ok()).toBeTruthy();
