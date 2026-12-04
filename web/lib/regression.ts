@@ -11,6 +11,14 @@
  * the spike, trains everyone to ignore the channel, and still misses the real
  * regression. Hence the K-of-N persistence rule below.
  *
+ * Two rules sit on top of it. A *fast path* opens a breach on a single run-day
+ * when the jump is too large to wait a day for (>= 2x and >= 300ms on the
+ * latest run). It also fires on spikes like 2026-08-29; that cost was accepted
+ * on 2026-12-04, after a 327ms -> 770ms day went unreported. An *escalation*
+ * reports an open breach again when its latest run is >= 1.5x (and >= 100ms
+ * above) the worst day the episode had so far, so a regression that keeps
+ * getting worse is not silent after its first message.
+ *
  * Read `docs/regression-detection.md` before touching the thresholds.
  */
 
@@ -50,6 +58,16 @@ export interface RegressionConfig {
   successRateFloor: number;
   /** Hours since the last recorded run before a provider is `stale`. */
   stalenessHours: number;
+  /** Open a latency breach on the latest run-day alone when it is this large. */
+  fastPath: boolean;
+  /** Fast path: latest/baseline >= this... */
+  fastRatio: number;
+  /** ...AND latest-baseline >= this. */
+  fastAbsMs: number;
+  /** Escalation: latest >= this x the episode's worst earlier day... */
+  escalateRatio: number;
+  /** ...AND latest - that day >= this. */
+  escalateAbsMs: number;
 }
 
 export const DEFAULT_CONFIG: RegressionConfig = {
@@ -62,6 +80,11 @@ export const DEFAULT_CONFIG: RegressionConfig = {
   successRateDropPts: 5,
   successRateFloor: 95,
   stalenessHours: 36,
+  fastPath: true,
+  fastRatio: 2,
+  fastAbsMs: 300,
+  escalateRatio: 1.5,
+  escalateAbsMs: 100,
 };
 
 interface MetricSpec {
@@ -114,10 +137,20 @@ export interface MetricVerdict {
   baseline: number;
   /** Median of daily values across the recent window. */
   current: number;
+  /** current/baseline, or latest/baseline when `fast`. */
   ratio: number;
+  /** Same basis as `ratio`. */
   delta: number;
   breachDays: number;
   breached: boolean;
+  /**
+   * Latency only: the latest run-day alone cleared the fast-path thresholds.
+   * Alerts then quote `latest`, since `current` (a 3-day median) still shows
+   * the normal days around it.
+   */
+  fast: boolean;
+  /** The latest run-day's value. */
+  latest: number;
   /** Date the current run of consecutive breaching days began. */
   onsetDate: string | null;
   /** How many consecutive days back the breach extends. */
@@ -200,6 +233,16 @@ function isBreachingDay(
   );
 }
 
+function isFastBreach(
+  value: number,
+  baseline: number,
+  spec: MetricSpec,
+  config: RegressionConfig
+): boolean {
+  if (!config.fastPath || spec.direction !== "up" || baseline <= 0) return false;
+  return value >= baseline * config.fastRatio && value - baseline >= config.fastAbsMs;
+}
+
 /**
  * The set of metrics breaching as of `index`, or `null` when there is not
  * enough history to judge. This is the primitive the edge-triggered Slack
@@ -223,7 +266,12 @@ export function breachingMetricsAt(
     const breachDays = recent.filter((p) =>
       isBreachingDay(metricValue(p, spec.key), baselineValue, spec, config)
     ).length;
-    if (breachDays >= config.minBreachDays) breaching.add(spec.key);
+    if (
+      breachDays >= config.minBreachDays ||
+      isFastBreach(metricValue(points[index], spec.key), baselineValue, spec, config)
+    ) {
+      breaching.add(spec.key);
+    }
   }
 
   // `total` is the sum of the phases. When a phase already fired, reporting
@@ -232,6 +280,76 @@ export function breachingMetricsAt(
     breaching.delete("total");
   }
   return breaching;
+}
+
+export interface Escalation {
+  metric: MetricKey;
+  label: string;
+  /** The latest run-day's value. */
+  latest: number;
+  /** The worst day of the episode before the latest run-day. */
+  previousWorst: number;
+  previousWorstDate: string;
+  /** First run-day the breach was open (the day it was reported). */
+  onsetDate: string;
+}
+
+/**
+ * Latency breaches that were already open on the run-day before `index` and got
+ * clearly worse on `index`: its value is >= `escalateRatio` x, and
+ * `escalateAbsMs` above, the worst day of the episode so far. Comparing with the
+ * worst day, not the day the breach opened, keeps this stateless and quiet: each
+ * escalation raises the bar for the next one, and a regression that stays bad
+ * at the same level is reported once.
+ */
+export function escalatedMetricsAt(
+  points: HistoricalProviderPoint[],
+  index: number,
+  partial?: Partial<RegressionConfig>
+): Escalation[] {
+  const config = resolveConfig(partial);
+  const today = breachingMetricsAt(points, index, config);
+  if (!today) return [];
+  const sets = new Map<number, Set<MetricKey> | null>([[index, today]]);
+  const at = (i: number) => {
+    if (!sets.has(i)) sets.set(i, breachingMetricsAt(points, i, config));
+    return sets.get(i)!;
+  };
+
+  const escalations: Escalation[] = [];
+  for (const key of today) {
+    const spec = METRIC_BY_KEY.get(key)!;
+    if (spec.direction !== "up") continue;
+    // The episode: the consecutive run-days before `index` with this breach open.
+    let start = index;
+    while (start - 1 >= 0 && at(start - 1)?.has(key)) start--;
+    if (start === index) continue; // opened today: that is an open event, not an escalation
+    // The runs that opened it count too: 2 of 3 can open on a milder day after
+    // a worse one. Runs of an earlier episode that already closed do not.
+    let from = start;
+    while (from - 1 >= Math.max(0, start - config.recentDays + 1) && !at(from - 1)?.has(key)) from--;
+    let worst = from;
+    for (let i = from; i < index; i++) {
+      if (metricValue(points[i], key) > metricValue(points[worst], key)) worst = i;
+    }
+    const latest = metricValue(points[index], key);
+    const previousWorst = metricValue(points[worst], key);
+    if (
+      previousWorst > 0 &&
+      latest >= previousWorst * config.escalateRatio &&
+      latest - previousWorst >= config.escalateAbsMs
+    ) {
+      escalations.push({
+        metric: key,
+        label: spec.label,
+        latest,
+        previousWorst,
+        previousWorstDate: points[worst].date,
+        onsetDate: points[start].date,
+      });
+    }
+  }
+  return escalations;
 }
 
 function buildVerdict(
@@ -279,7 +397,14 @@ function buildVerdict(
     .slice(Math.max(0, index - 13), index + 1)
     .map((p) => ({ date: p.date, value: metricValue(p, spec.key) }));
 
-  const ratio = baselineValue > 0 ? currentValue / baselineValue : 0;
+  const latestValue = metricValue(points[index], spec.key);
+  const fast =
+    breached &&
+    recentDetail.filter((r) => r.breached).length < config.minBreachDays &&
+    isFastBreach(latestValue, baselineValue, spec, config);
+  // A fast-path breach is about the latest run, so it is measured on that run.
+  const shown = fast ? latestValue : currentValue;
+  const ratio = baselineValue > 0 ? shown / baselineValue : 0;
 
   return {
     metric: spec.key,
@@ -288,9 +413,11 @@ function buildVerdict(
     baseline: baselineValue,
     current: currentValue,
     ratio,
-    delta: currentValue - baselineValue,
+    delta: shown - baselineValue,
     breachDays: recentDetail.filter((r) => r.breached).length,
     breached,
+    fast,
+    latest: latestValue,
     onsetDate,
     breachAgeDays,
     recent: recentDetail,
@@ -306,7 +433,9 @@ function describeVerdict(v: MetricVerdict): string {
   if (v.unit === "percent") {
     return `${v.label} ${v.baseline.toFixed(1)}% -> ${v.current.toFixed(1)}%`;
   }
-  return `${v.label} ${formatMs(v.baseline)} -> ${formatMs(v.current)} (${v.ratio.toFixed(1)}x)`;
+  const value = v.fast ? v.latest : v.current;
+  const note = v.fast ? ", latest run" : "";
+  return `${v.label} ${formatMs(v.baseline)} -> ${formatMs(value)} (${v.ratio.toFixed(1)}x${note})`;
 }
 
 export function evaluateSeries(
