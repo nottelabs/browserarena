@@ -115,7 +115,7 @@ test("hung provider is terminated; later providers publish and cron reports fail
     const result = f.run(["--provider-timeout", "1"], { STUCK_PROVIDER: "notte" });
     assert.equal(result.status, 1, result.stdout + result.stderr);
     assert.match(result.stdout, /provider=notte outcome=timed_out/);
-    assert.deepEqual(f.calls().map(c => c.provider), ["notte", "lightpanda", "browserless", "tinyfish"]);
+    assert.deepEqual(f.calls().map(c => c.provider), ["notte", "browserless", "tinyfish"]);
     assert.equal(f.calls().find(c => c.provider === "notte").concurrency, "1,10");
     assert.equal(new Set(f.calls().map(c => c["run-date"])).size, 1);
     assert.equal(f.meta("notte").run_status, "timed_out");
@@ -134,7 +134,7 @@ test("SIGKILL stops a provider and its child when both ignore SIGTERM", { timeou
     assert.equal(result.status, 1, result.stdout + result.stderr);
     assert.equal(f.meta("notte").run_status, "killed");
     assert.equal(f.meta("notte").process_exit_code, 137);
-    assert.deepEqual(f.calls().map(c => c.provider), ["notte", "lightpanda", "browserless", "tinyfish"]);
+    assert.deepEqual(f.calls().map(c => c.provider), ["notte", "browserless", "tinyfish"]);
     const pid = Number(fs.readFileSync(path.join(f.repo, "logs/child.pid"), "utf8"));
     try {
       const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
@@ -149,13 +149,13 @@ test("SIGKILL stops a provider and its child when both ignore SIGTERM", { timeou
 test("ordinary provider errors do not stop the campaign or publication", () => {
   const f = fixture();
   try {
-    const result = f.run([], { FAILED_PROVIDER: "lightpanda" });
+    const result = f.run([], { FAILED_PROVIDER: "browserless" });
     assert.equal(result.status, 1, result.stdout + result.stderr);
     assert.match(result.stdout, /provider_timeout=1800s/);
-    assert.match(result.stdout, /provider=lightpanda outcome=failed exit=42/);
-    assert.equal(f.meta("lightpanda").run_status, "failed");
-    assert.equal(f.meta("lightpanda").process_exit_code, 42);
-    assert.ok(f.meta("browserless").finished_at);
+    assert.match(result.stdout, /provider=browserless outcome=failed exit=42/);
+    assert.equal(f.meta("browserless").run_status, "failed");
+    assert.equal(f.meta("browserless").process_exit_code, 42);
+    assert.ok(f.meta("tinyfish").finished_at);
     f.checkPublication();
   } finally { f.cleanup(); }
 });
@@ -305,7 +305,7 @@ test("us-east-2 publishes Browser Use to the website's results", () => {
   } finally { f.cleanup(); }
 });
 
-test("us-west-2 publishes Lightpanda under regions/us-west-2, outside the website's results", () => {
+test("us-west-2 publishes Lightpanda to the website's results", () => {
   const f = fixture();
   try {
     for (const benchmark of ["hello-browser", "browser-throughput"]) {
@@ -314,15 +314,15 @@ test("us-west-2 publishes Lightpanda under regions/us-west-2, outside the websit
     }
     assert.deepEqual(f.calls().map(c => c.provider), ["lightpanda", "lightpanda"]);
     assert.equal(f.git("rev-parse", "HEAD"), f.git("rev-parse", "origin/main"));
-    assert.equal(fs.existsSync(path.join(f.repo, "results")), false);
+    assert.equal(fs.existsSync(path.join(f.repo, "regions")), false);
     const date = f.calls()[0]["run-date"];
     const published = f.git("ls-tree", "-r", "--name-only", "origin/main").trim().split("\n")
       .filter(p => p.startsWith("regions/") || p.startsWith("results/"));
     assert.deepEqual(published.sort(), [
-      `regions/us-west-2/results/browser-throughput/lightpanda/${date}/_meta.json`,
-      `regions/us-west-2/results/browser-throughput/lightpanda/${date}/c1/results.jsonl`,
-      `regions/us-west-2/results/hello-browser/lightpanda/${date}/_meta.json`,
-      `regions/us-west-2/results/hello-browser/lightpanda/${date}/c1/results.jsonl`,
+      `results/browser-throughput/lightpanda/${date}/_meta.json`,
+      `results/browser-throughput/lightpanda/${date}/c1/results.jsonl`,
+      `results/hello-browser/lightpanda/${date}/_meta.json`,
+      `results/hello-browser/lightpanda/${date}/c1/results.jsonl`,
     ]);
     assert.deepEqual(f.git("log", "-2", "--format=%s").trim().split("\n"), [
       `results: browser-throughput us-west-2 ${date}`,
@@ -331,12 +331,14 @@ test("us-west-2 publishes Lightpanda under regions/us-west-2, outside the websit
   } finally { f.cleanup(); }
 });
 
-test("us-west still benchmarks Lightpanda for the leaderboard", () => {
+test("us-west no longer benchmarks Lightpanda, which runs from us-west-2", () => {
   const f = fixture();
   try {
     const result = f.run(["--dry-run"], { LIGHTPANDA_API_KEY: "test-only" }, "us-west");
     assert.equal(result.status, 0, result.stdout + result.stderr);
-    assert.ok(f.calls().map(c => c.provider).includes("lightpanda"));
+    const providers = f.calls().map(c => c.provider);
+    assert.ok(providers.length > 0);
+    assert.equal(providers.includes("lightpanda"), false);
   } finally { f.cleanup(); }
 });
 
