@@ -21,9 +21,7 @@ export function installCancellation(controller, source = process) {
   return () => { for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) source.off(signal, stop); };
 }
 
-// The hCaptcha demo navigates on its own once its callback has a verdict, and Walmart reloads
-// the search after a solved PerimeterX challenge. A probe that lands in that navigation reads
-// the page that follows instead of failing the attempt.
+// A probe that lands in the hCaptcha callback navigation or the reload after a PerimeterX solve reads the next page instead of failing.
 const NAVIGATING = /Execution context was destroyed|Cannot find context with specified id/i;
 async function settled(page, read) {
   try { return await read(); }
