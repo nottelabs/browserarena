@@ -21,8 +21,9 @@ export function installCancellation(controller, source = process) {
   return () => { for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) source.off(signal, stop); };
 }
 
-// The hCaptcha demo navigates on its own once its callback has a verdict. A probe that
-// lands in that navigation reads the page that follows instead of failing the attempt.
+// The hCaptcha demo navigates on its own once its callback has a verdict, and Walmart reloads
+// the search after a solved PerimeterX challenge. A probe that lands in that navigation reads
+// the page that follows instead of failing the attempt.
 const NAVIGATING = /Execution context was destroyed|Cannot find context with specified id/i;
 async function settled(page, read) {
   try { return await read(); }
@@ -36,7 +37,8 @@ async function settled(page, read) {
 // Read-only page facts. Probes never click a widget, read a solution or write an answer.
 export async function observe(page, fixture) {
   const callback = fixture.type === "hcaptcha" && fixture.success;
-  const state = await bounded(callback ? settled(page, () => read(page, fixture)) : read(page, fixture));
+  const navigates = callback || fixture.type === "perimeterx";
+  const state = await bounded(navigates ? settled(page, () => read(page, fixture)) : read(page, fixture));
   if (fixture.type === "hcaptcha" && !callback) {
     const verdict = siteverifyFromHtml(state.siteverifyHtml);
     delete state.siteverifyHtml;

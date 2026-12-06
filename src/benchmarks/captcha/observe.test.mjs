@@ -40,8 +40,9 @@ const pages = {
     ${challenge ? `<div id="px-captcha" style="width:300px;height:100px">Press & Hold</div>` : ""}`,
 };
 
-test("hCaptcha retries a probe interrupted by callback navigation", async () => {
-  const fixture = by("hcaptcha"), expected = { successPage: true, formPresent: false };
+for (const [type, expected] of [["hcaptcha", { successPage: true, formPresent: false }],
+  ["perimeterx", { challenge: false, searchReady: true }]]) test(`${type} retries a probe interrupted by navigation`, async () => {
+  const fixture = by(type);
   let reads = 0, waited = false;
   const page = {
     evaluate: async () => {
