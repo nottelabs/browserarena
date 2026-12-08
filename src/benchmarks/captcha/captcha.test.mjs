@@ -458,6 +458,10 @@ test("Hyperbrowser, Anchor, Browserless and Tilion presets use native solving an
   const anchorCreate = requests.find(r => r.url === "https://api.anchorbrowser.io/v1/sessions");
   assert.equal(anchorCreate.options.headers["anchor-api-key"], "anchor-key");
   assert.equal(anchorCreate.body.browser.captcha_solver.active, true);
+  assert.equal(anchorCreate.body.browser.extra_stealth.active, true);
+  assert.equal(anchorCreate.body.browser.keep_http_cache.active, true);
+  assert.equal(anchorCreate.body.browser.adblock.active, false);
+  assert.equal(anchorCreate.body.browser.popup_blocker.active, false);
   assert.deepEqual(anchorCreate.body.session.proxy, { active: true, type: "anchor_proxy", country_code: "us" });
   await anchor.release();
   assert.ok(requests.some(r => r.options.method === "DELETE" && r.url.endsWith("/v1/sessions/anchor-id")));

@@ -78,12 +78,13 @@ export function createProviders(load, env = process.env, request = fetch) {
       const headers = { "anchor-api-key": env.ANCHORBROWSER_API_KEY };
       // The solver requires Anchor's proxy. Ad and popup blocking stay off, as for the other presets.
       const response = await api(base, "POST", headers, {
-        browser: { captcha_solver: { active: true }, adblock: { active: false }, popup_blocker: { active: false } },
+        browser: { captcha_solver: { active: true }, extra_stealth: { active: true }, keep_http_cache: { active: true },
+          adblock: { active: false }, popup_blocker: { active: false } },
         session: { proxy: { active: true, type: "anchor_proxy", country_code: "us" }, timeout: { max_duration: 5 } },
       }, AbortSignal.timeout(90_000));
       const data = response?.data ?? {};
       return { id: data.id, cdpUrl: data.cdp_url,
-        configuration: { captcha_solver: true, proxy: "US", adblock: false, popup_blocker: false },
+        configuration: { captcha_solver: true, extra_stealth: true, keep_http_cache: true, proxy: "US", adblock: false, popup_blocker: false },
         release: () => api(`${base}/${encodeURIComponent(data.id)}`, "DELETE", headers, undefined, AbortSignal.timeout(30_000)),
         ended: async () => {
           const state = await api(`${base}/${encodeURIComponent(data.id)}`, "GET", headers, undefined, AbortSignal.timeout(15_000));
