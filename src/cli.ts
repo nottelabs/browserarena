@@ -192,7 +192,12 @@ Proxy GET: --countries=US,FR,BR,IN,JP (50 runs/country by default; sequential fr
   }
 
   if (record) {
-    for (const providerName of providerNames) {
+    const providers = providerNames.map(name => ({ name, client: resolveProvider(name) }));
+    // Validate the entire selection before credentials, sessions, or recordings.
+    for (const { client } of providers) {
+      if (client.recordingUnsupportedReason) throw new Error(client.recordingUnsupportedReason);
+    }
+    for (const { name: providerName, client: provider } of providers) {
       const missing = getMissingEnvVarsForProvider(providerName);
       if (missing.length > 0) {
         console.error(
@@ -200,7 +205,6 @@ Proxy GET: --countries=US,FR,BR,IN,JP (50 runs/country by default; sequential fr
         );
         continue;
       }
-      const provider = resolveProvider(providerName);
       const outDir = `recordings/${benchmarkArg}/${providerName}`;
       if (benchmarkArg === "v0") {
         await runRecordedSession(provider, {

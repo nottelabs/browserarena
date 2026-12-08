@@ -13,6 +13,7 @@ export async function runRecordedSession(
     onPage?: (page: Page) => Promise<void>;
   }
 ) {
+  if (provider.recordingUnsupportedReason) throw new Error(provider.recordingUnsupportedReason);
   fs.mkdirSync(outDir, { recursive: true });
 
   console.error(`[RECORD] provider=${provider.name} url=${url}`);
