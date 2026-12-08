@@ -26,10 +26,11 @@ Create session → Connect via CDP → Navigate page → Release session
 | AWS us-east-1 | t3.micro | linux x64 | v20.20.0 |
 | AWS us-west-1 | t3.micro | linux x64 | v18.20.8 |
 | AWS us-east-2 | t3.medium | linux x64 | v22.23.5 |
+| AWS us-west-2 | t3.small | linux x64 | v22.22.2 |
 
 The us-east-2 runner benchmarks Browser Use from the same region as its browsers. Browser Use's results come from us-east-2 since 2026-11-13; earlier days were run from us-east-1.
 
-A us-west-2 runner benchmarks Lightpanda from the same region as its browsers (`uswest.cloud.lightpanda.io` is in us-west-2). Its results are published under `regions/us-west-2/results/` and are not on the leaderboard yet; Lightpanda's leaderboard numbers still come from us-west-1.
+The us-west-2 runner benchmarks Lightpanda from the same region as its browsers (`uswest.cloud.lightpanda.io` is in us-west-2). Lightpanda's results come from us-west-2 since 2026-12-05; earlier days were run from us-west-1.
 
 ### Providers
 
@@ -224,7 +225,7 @@ Daily results are produced by `scripts/run-and-publish.sh`, which runs one bench
 0 3 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-east
 0 21 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-east --benchmark browser-throughput --concurrency 1
 
-# us-west-1 box (Notte, Lightpanda, Browserless, TinyFish), staggered 1h to avoid push races
+# us-west-1 box (Notte, Browserless, TinyFish), staggered 1h to avoid push races
 0 4 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-west
 0 6 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-west --benchmark browser-throughput --concurrency 1
 
@@ -232,8 +233,7 @@ Daily results are produced by `scripts/run-and-publish.sh`, which runs one bench
 30 2 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-east-2
 30 20 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-east-2 --benchmark browser-throughput --concurrency 1
 
-# us-west-2 box (Lightpanda), outside the us-west-1 box's Lightpanda runs so the
-# two never share the Lightpanda account at once
+# us-west-2 box (Lightpanda), offset from the us-west-1 runs
 0 3 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-west-2
 0 9 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-west-2 --benchmark browser-throughput --concurrency 1
 ```
