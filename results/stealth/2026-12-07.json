@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "protocol": "site-access-2",
+  "date": "2026-12-07",
+  "weekOf": "2026-12-07",
+  "siteCount": 30,
+  "rounds": 3,
+  "proxyCountry": "US",
+  "providers": [
+    {
+      "provider": "BROWSER_USE",
+      "accessible": 82,
+      "blocked": 8,
+      "errors": 0
+    },
+    {
+      "provider": "NOTTE",
+      "accessible": 72,
+      "blocked": 18,
+      "errors": 0
+    },
+    {
+      "provider": "KERNEL",
+      "accessible": 45,
+      "blocked": 43,
+      "errors": 2
+    },
+    {
+      "provider": "BROWSERBASE",
+      "accessible": 37,
+      "blocked": 52,
+      "errors": 1
+    },
+    {
+      "provider": "STEEL",
+      "accessible": 34,
+      "blocked": 53,
+      "errors": 3
+    }
+  ]
+}
