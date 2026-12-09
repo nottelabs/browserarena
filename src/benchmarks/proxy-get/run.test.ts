@@ -45,6 +45,28 @@ test("known Tilion sessions with failed create cleanup retain IDs and unknown co
   assert.equal(record.cost_usd, null);
 });
 
+test("session headers are sent with the CDP connect", async () => {
+  // An endpoint that authenticates the upgrade by header (String does):
+  // record what arrived, then drop the connection.
+  let authorization: string | undefined;
+  const server = http.createServer();
+  server.on("upgrade", (req, socket) => { authorization = req.headers.authorization; socket.destroy(); });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  try {
+    const provider: ProviderClient = { name: "STRING", proxyCountries: ["US"], computeCost: () => 0,
+      create: async () => ({ id: "", cdpUrl: `ws://127.0.0.1:${port}/devtools/browser/x`, headers: { Authorization: "Bearer test-token" } }),
+      release: async () => {} };
+    const options = { url: "https://target.example/payload", bootstrapUrl: "https://target.example/bootstrap",
+      countryUrl: "https://api.country.is/", timeoutMs: 5_000 } as ProxyGetOptions;
+    const record = await runProxyGet(provider, "US", options, null);
+    assert.equal(authorization, "Bearer test-token");
+    assert.equal(record.error_stage, "connect_over_cdp");
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
+
 test("unsupported proxies never create an unproxied session", async () => {
   let created = false;
   const provider: ProviderClient = { name: "LIGHTPANDA", computeCost: () => 0,
