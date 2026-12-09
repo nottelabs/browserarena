@@ -79,7 +79,7 @@ export async function runProxyGet(
     result.session_creation_ms = msSince(createStart);
     setStage("connect_over_cdp");
     const connectStart = nowNs();
-    browser = await chromium.connectOverCDP(session.cdpUrl, { timeout: options.timeoutMs });
+    browser = await chromium.connectOverCDP(session.cdpUrl, { timeout: options.timeoutMs, ...(session.headers && { headers: session.headers }) });
     result.session_connect_ms = msSince(connectStart);
     setStage("page_setup");
     const context = browser.contexts()[0] || await browser.newContext();
