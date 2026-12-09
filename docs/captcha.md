@@ -90,7 +90,7 @@ benchmark retries are disabled.
 | Steel | Native solving, managed proxy |
 | Notte | Headless Chrome, automatic solving only, US proxy, ad filter disabled, public API |
 | Hyperbrowser | [Native solving](https://www.hyperbrowser.ai/docs/sessions/captcha-solving), US proxy, US East browser, ad blocking off |
-| Anchor Browser | [Native solving](https://docs.anchorbrowser.io/advanced/captcha-solving), Anchor US proxy (the solver requires one), ad and popup blocking off |
+| Anchor Browser | [Native solving](https://docs.anchorbrowser.io/advanced/captcha-solving), Anchor US proxy (the solver requires one), [extra stealth](https://docs.anchorbrowser.io/essentials/stealth), HTTP cache kept, ad and popup blocking off |
 | Browserless | [Native solving](https://docs.browserless.io/baas/bot-detection/captchas) on the stealth route, residential US proxy, SFO fleet |
 | String | Native solving (`solveCaptcha=true`), default residential proxy with a US exit |
 | Tilion | [Automatic challenge recovery](https://docs.tilion.dev/sessions/sessions) for CDP clients (`cdp_observe`, its default), residential US exit |
