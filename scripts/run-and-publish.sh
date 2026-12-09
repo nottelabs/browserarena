@@ -61,7 +61,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$REGION" in
-  us-east) PROVIDERS="steel,kernel,kernel-headful,hyperbrowser,anchorbrowser,browserbase,tilion,cloudflare,aws-agentcore,string" ;;
+  us-east) PROVIDERS="steel,kernel,kernel-headful,hyperbrowser,anchorbrowser,browserbase,tilion,cloudflare,aws-agentcore,string,specstream" ;;
   us-east-2) PROVIDERS="browser-use" ;;
   us-west) PROVIDERS="notte,browserless,tinyfish" ;;
   us-west-2) PROVIDERS="lightpanda" ;;
@@ -208,6 +208,7 @@ for p in "${PROV_LIST[@]}"; do
     cloudflare)      v="${CLOUDFLARE_API_TOKEN:-}" ;;
     aws-agentcore)   v="${AWS_REGION:-}" ;;
     string)          v="${STRING_API_KEY:-}" ;;
+    specstream)      v="${SPECSTREAM_API_KEY:-}" ;;
     *) echo "[ERROR] unknown provider in region map: $p" >&2; exit 2 ;;
   esac
   [[ -n "$v" ]] && have_any=1

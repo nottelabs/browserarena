@@ -46,6 +46,7 @@ The us-west-2 runner benchmarks Lightpanda from the same region as its browsers 
 | Browser Use | us-east-2 | [browser-use.com](https://www.browser-use.com) |
 | Lightpanda | us-west-2 | [lightpanda.io](https://lightpanda.io) |
 | String | Azure eastus2 | [usestring.ai](https://usestring.ai) |
+| SpecStream | Madrid (eu-es) | [specstream.ai](https://specstream.ai) |
 
 Missing a provider? [Open a PR](https://github.com/nottelabs/browserarena/pulls).
 
