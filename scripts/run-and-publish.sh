@@ -61,7 +61,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$REGION" in
-  us-east) PROVIDERS="steel,kernel,kernel-headful,hyperbrowser,anchorbrowser,browserbase,tilion,cloudflare,aws-agentcore" ;;
+  us-east) PROVIDERS="steel,kernel,kernel-headful,hyperbrowser,anchorbrowser,browserbase,tilion,cloudflare,aws-agentcore,string" ;;
   us-east-2) PROVIDERS="browser-use" ;;
   us-west) PROVIDERS="notte,browserless,tinyfish" ;;
   us-west-2) PROVIDERS="lightpanda" ;;

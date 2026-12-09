@@ -6,10 +6,9 @@ export const PROVIDERS = ["kernel", "browserbase", "browser-use", "steel", "nott
 // their accounts can serve a daily campaign:
 // - tilion: no TILION_API_KEY on the US West runner, so preflight fails;
 // - hyperbrowser: out of credits ("You have reached your credit limit");
-// - browserless: free-plan usage cap reached (every connect returns 401);
-// - string: no STRING_API_KEY on the US West runner yet, so preflight fails.
+// - browserless: free-plan usage cap reached (every connect returns 401).
 // They stay benchmarked and keep their "No results yet" row on /captcha.
-export const DAILY_EXCLUDED = ["tilion", "hyperbrowser", "browserless", "string"];
+export const DAILY_EXCLUDED = ["tilion", "hyperbrowser", "browserless"];
 export const DAILY_PROVIDERS = PROVIDERS.filter(provider => !DAILY_EXCLUDED.includes(provider));
 export const PROTOCOL_VERSION = 7;
 
