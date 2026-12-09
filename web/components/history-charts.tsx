@@ -34,6 +34,7 @@ import {
   type HistoryRangeKey,
 } from "@/lib/history-range";
 import { hasSuccessfulRuns } from "@/lib/ranking";
+import { durationAxis, formatDurationTick } from "@/lib/chart-scale";
 import { LifecycleDistribution } from "./benchmarks/lifecycle-distribution";
 import { BenchmarkSectionHeader } from "./benchmarks/section-header";
 import styles from "./benchmarks/benchmark.module.css";
@@ -524,27 +525,21 @@ export function HistoryCharts({
     return scores;
   }, [lineData, providerOptions]);
 
-  const scoreDomain = useMemo<[number, number]>(() => {
+  // Score axes zoom to the spread; latency axes start at zero with round
+  // ticks in one unit, so a 56 ms release phase never reads as "0.1s".
+  const valueAxis = useMemo<{ domain: [number, number]; ticks?: number[]; format: (value: number) => string }>(() => {
     const values = lineData.flatMap((row) =>
       providerOptions
         .map((provider) => row[provider.provider])
         .filter((value): value is number => typeof value === "number")
     );
-    if (values.length === 0) return [0, 1];
+    if (metric !== "score") return durationAxis(values);
+    const format = (value: number) => value.toFixed(2);
+    if (values.length === 0) return { domain: [0, 1], format };
     const max = Math.max(...values);
-    if (metric !== "score") {
-      if (max <= 0) return [0, 1000];
-      return [0, Math.ceil((max * 1.08) / 100) * 100];
-    }
-
     const min = Math.min(...values);
-    if (min === max) {
-      const pad = 0.02;
-      return [Math.max(0, min - pad), Math.min(1, max + pad)];
-    }
-
-    const pad = (max - min) * 0.08;
-    return [Math.max(0, min - pad), Math.min(1, max + pad)];
+    const pad = min === max ? 0.02 : (max - min) * 0.08;
+    return { domain: [Math.max(0, min - pad), Math.min(1, max + pad)], format };
   }, [lineData, metric, providerOptions]);
 
   const snapshotDate = selectedDate && history.providers.some((provider) => provider.points.some((point) => point.date === selectedDate && hasSuccessfulRuns(point)))
@@ -613,9 +608,10 @@ export function HistoryCharts({
                 tickLine={false}
                 axisLine={false}
                 tickMargin={8}
-                width={48}
-                domain={scoreDomain}
-                tickFormatter={(value) => metric === "score" ? Number(value).toFixed(2) : `${(Number(value) / 1000).toFixed(1)}s`}
+                width={60}
+                domain={valueAxis.domain}
+                ticks={valueAxis.ticks}
+                tickFormatter={(value) => valueAxis.format(Number(value))}
               />
               <ChartTooltip
                 trigger="hover"
@@ -696,9 +692,9 @@ export function HistoryCharts({
                 tickLine={false}
                 axisLine={false}
                 tickMargin={8}
-                width={48}
+                width={60}
                 domain={breakdownDomain}
-                tickFormatter={(value) => `${(Number(value) / 1000).toFixed(1)}s`}
+                tickFormatter={(value) => formatDurationTick(Number(value), breakdownDomain[1])}
               />
               <ChartTooltip
                 content={<BreakdownTooltip config={PHASE_CONFIG} />}
@@ -735,7 +731,7 @@ export function HistoryCharts({
             {snapshotRows.length > 0 ? <ChartContainer config={providerConfig} className="aspect-auto! w-full">
               <BarChart layout="vertical" data={snapshotRows} margin={{ left: 8, right: 16, top: 8, bottom: 8 }}>
                 <CartesianGrid horizontal={false} strokeDasharray="2 2" />
-                <XAxis type="number" domain={scoreDomain} tickLine={false} axisLine={false} tickFormatter={(value) => metric === "score" ? Number(value).toFixed(2) : `${(Number(value) / 1000).toFixed(1)}s`} />
+                <XAxis type="number" domain={valueAxis.domain} ticks={valueAxis.ticks} tickLine={false} axisLine={false} tickFormatter={(value) => valueAxis.format(Number(value))} />
                 <YAxis type="category" dataKey="name" width={120} tickLine={false} axisLine={false} />
                 <ChartTooltip
                   content={({ active, payload }) => {

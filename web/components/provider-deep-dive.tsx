@@ -17,6 +17,7 @@ import { hasSuccessfulRuns } from "@/lib/ranking";
 import { proxyProviderColor } from "@/lib/proxy-violin";
 import { SUCCESS_WORDS } from "@/lib/captcha-leaderboard";
 import { AGENT_ACTION_LABELS, AGENT_ACTION_TYPES } from "@/lib/browser-throughput-shared";
+import { durationAxis, formatDuration, formatDurationRange, formatDurationTick, histogramBins, niceAxis } from "@/lib/chart-scale";
 import type { HistoricalProviderPoint } from "@/lib/data-shared";
 import type { ProviderInfo } from "@/lib/providers";
 import type { ActionPercentiles, PhaseSamples, ProviderCaptcha, ProviderLifecycle, ProviderProxy, ProviderThroughput } from "@/lib/provider-page-data";
@@ -26,6 +27,8 @@ type LatencyView = "median" | "p95" | "p99";
 type LifecycleMetric = "total" | "create" | "connect" | "goto" | "release";
 type ThroughputMetric = "aps" | "task" | "screenshot";
 type ProxyMetric = "get" | "byte" | "cost";
+/** What a series measures: a duration in ms, a rate such as actions/s, or a cost in USD. */
+type Unit = "ms" | "rate" | "usd";
 
 const LIFECYCLE_METRICS: { key: LifecycleMetric; label: string }[] = [
   { key: "total", label: "Total" },
@@ -65,8 +68,15 @@ const formatDay = (ymd: string) => {
   return month && day ? `${month}/${day}` : ymd;
 };
 
-const formatMs = (value: number) => value >= 1000 ? `${(value / 1000).toFixed(2)}s` : `${Math.round(value)} ms`;
 const formatCost = (value: number) => `$${value.toFixed(5)}`;
+const formatRate = (value: number) => value.toFixed(2);
+const formatRateTick = (value: number) => String(Number(value.toFixed(2)) || 0);
+const formatValue = (unit: Unit, value: number) => unit === "ms" ? formatDuration(value) : unit === "usd" ? formatCost(value) : formatRate(value);
+
+function axisFor(unit: Unit, values: number[]) {
+  if (unit === "ms") return durationAxis(values);
+  return { ...niceAxis(values), format: unit === "usd" ? formatCost : formatRateTick };
+}
 
 function percentile(values: number[], p: number): number | null {
   if (!values.length) return null;
@@ -83,34 +93,6 @@ function summary(values: number[]) {
   };
 }
 
-function domain(values: number[], stepFor: (max: number) => number): [number, number] {
-  const max = Math.max(0, ...values.filter((value) => Number.isFinite(value)));
-  if (max <= 0) return [0, 1];
-  const step = stepFor(max);
-  return [0, Math.ceil((max * 1.08) / step) * step];
-}
-
-function histogram(values: number[], format: (value: number) => string) {
-  if (!values.length) return [];
-  const sorted = [...values].sort((a, b) => a - b);
-  const capIndex = Math.min(sorted.length - 1, Math.max(0, Math.ceil(0.9 * sorted.length) - 1));
-  const cap = Math.max(sorted[capIndex] ?? 0, sorted[0] ?? 0);
-  const raw = Math.max(cap, 1e-9) / 8;
-  const pow = 10 ** Math.floor(Math.log10(raw));
-  const scaled = raw / pow;
-  const nice = (scaled <= 1 ? 1 : scaled <= 2 ? 2 : scaled <= 5 ? 5 : 10) * pow;
-  const rows: { label: string; count: number }[] = [];
-  for (let start = 0; start <= cap + nice * 0.001; start += nice) {
-    const end = start + nice;
-    const last = end > cap;
-    const count = values.filter((value) => last ? value >= start : value >= start && value < end).length;
-    const overflow = last && sorted[sorted.length - 1]! > cap;
-    rows.push({ label: overflow ? `≥ ${format(start)}` : format(start), count });
-    if (last) break;
-  }
-  return rows;
-}
-
 function MetricButtons<T extends string>({ label, value, options, onChange }: {
   label: string;
   value: T;
@@ -122,23 +104,26 @@ function MetricButtons<T extends string>({ label, value, options, onChange }: {
   </div>;
 }
 
-function SeriesLine({ rows, color, metricLabel, format }: {
+function SeriesLine({ rows, color, metricLabel, unit }: {
   rows: { label: string; value: number | null; gap?: boolean }[];
   color: string;
   metricLabel: string;
-  format: (value: number) => string;
+  unit: Unit;
 }) {
   // A workload change is a null point, so the line stops instead of joining the two targets.
   const plotted = rows.flatMap((row, index) => row.gap ? [{ label: `\u200b${index}`, value: null }, row] : [row]);
   const config = { value: { label: metricLabel, color } } satisfies ChartConfig;
   const values = plotted.map((row) => row.value);
-  const [low, high] = domain(values.filter((value): value is number => typeof value === "number"), (max) => max >= 1000 ? 100 : max >= 100 ? 10 : max >= 1 ? 0.1 : 0.01);
+  const axis = axisFor(unit, values.filter((value): value is number => typeof value === "number"));
   return <ChartContainer config={config} className="aspect-auto! h-[260px] w-full">
     <LineChart data={plotted} margin={{ left: 0, right: 16, top: 8 }}>
       <CartesianGrid vertical={false} strokeDasharray="2 2" />
       <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} tickFormatter={(value) => String(value).startsWith("\u200b") ? "" : String(value)} />
-      <YAxis tickLine={false} axisLine={false} tickMargin={8} width={56} domain={[low, high]} tickFormatter={(value) => format(Number(value))} />
-      <ChartTooltip content={<ChartTooltipContent formatter={(value) => format(Number(value))} />} />
+      <YAxis tickLine={false} axisLine={false} tickMargin={8} width={60} domain={axis.domain} ticks={axis.ticks} interval={0} tickFormatter={(value) => axis.format(Number(value))} />
+      <ChartTooltip content={<ChartTooltipContent formatter={(value) => <div className="flex w-full items-center justify-between gap-4">
+        <span className="text-muted-foreground">{metricLabel}</span>
+        <span className="font-mono font-medium tabular-nums text-foreground">{formatValue(unit, Number(value))}</span>
+      </div>} />} />
       <Line
         type="monotone"
         dataKey="value"
@@ -154,13 +139,21 @@ function SeriesLine({ rows, color, metricLabel, format }: {
   </ChartContainer>;
 }
 
-function Distribution({ values, color, format, noun }: {
+function Distribution({ values, color, unit, noun }: {
   values: number[];
   color: string;
-  format: (value: number) => string;
+  unit: Exclude<Unit, "usd">;
   noun: string;
 }) {
-  const rows = histogram(values, format);
+  const bins = histogramBins(values);
+  const top = bins.at(-1)?.end ?? 0;
+  // Every bin label shares the unit of the slowest bin edge.
+  const tick = (value: number) => unit === "ms" ? formatDurationTick(value, top) : formatRateTick(value);
+  const rows = bins.map((bin) => ({
+    label: bin.open ? `≥ ${tick(bin.start)}` : tick(bin.start),
+    range: bin.open ? `≥ ${tick(bin.start)}` : unit === "ms" ? formatDurationRange(bin.start, bin.end, top) : `${tick(bin.start)}–${tick(bin.end)}`,
+    count: bin.count,
+  }));
   const config = { count: { label: noun, color } } satisfies ChartConfig;
   if (!rows.length) return <p className="py-16 text-center text-sm text-muted-foreground">No successful runs on this day.</p>;
   const peak = Math.max(1, ...rows.map((row) => row.count));
@@ -169,7 +162,7 @@ function Distribution({ values, color, format, noun }: {
       <CartesianGrid vertical={false} strokeDasharray="2 2" />
       <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={12} />
       <YAxis tickLine={false} axisLine={false} tickMargin={8} width={32} allowDecimals={false} domain={[0, peak]} />
-      <ChartTooltip content={<ChartTooltipContent />} />
+      <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, payload) => String(payload?.[0]?.payload?.range ?? "")} />} />
       <Bar dataKey="count" fill="var(--color-count)" isAnimationActive={false} radius={2} />
     </BarChart>
   </ChartContainer>;
@@ -204,9 +197,9 @@ function LifecycleSection({ data, color }: { data: ProviderLifecycle | null; col
             <h3 className="text-[0.72rem] font-semibold uppercase tracking-widest text-foreground">{LIFECYCLE_METRICS.find((item) => item.key === metric)?.label}</h3>
             <p className="text-muted-foreground">{data.runs ? `${((data.successes / data.runs) * 100).toFixed(1)}% success · ${data.successes}/${data.runs} runs${data.day ? ` · ${formatDay(data.day)}` : ""}` : "No measured runs on this day."} Lower is better.</p>
             <MetricButtons label="Lifecycle phase" value={metric} options={LIFECYCLE_METRICS} onChange={(key) => { setMetric(key); track("history_metric_selected", { benchmark: "session-performance", metric: key }); }} />
-            <MetricButtons label="Percentile" value={view} options={(["median", "p95", "p99"] as const).map((key) => ({ key, label: `${key === "median" ? "Median" : key.toUpperCase()} ${stats[key] == null ? "—" : formatMs(stats[key])}` }))} onChange={(key) => { setView(key); track("percentile_selected", { benchmark: "session-performance", percentile: key }); }} />
+            <MetricButtons label="Percentile" value={view} options={(["median", "p95", "p99"] as const).map((key) => ({ key, label: `${key === "median" ? "Median" : key.toUpperCase()} ${stats[key] == null ? "—" : formatDuration(stats[key])}` }))} onChange={(key) => { setView(key); track("percentile_selected", { benchmark: "session-performance", percentile: key }); }} />
           </div>
-          <SeriesLine rows={rows} color={color} metricLabel={LIFECYCLE_METRICS.find((item) => item.key === metric)?.label ?? "Latency"} format={(value) => `${(value / 1000).toFixed(1)}s`} />
+          <SeriesLine rows={rows} color={color} metricLabel={LIFECYCLE_METRICS.find((item) => item.key === metric)?.label ?? "Latency"} unit="ms" />
         </div>
       </section>
       <section>
@@ -215,7 +208,7 @@ function LifecycleSection({ data, color }: { data: ProviderLifecycle | null; col
             <h3 className="text-[0.72rem] font-semibold uppercase tracking-widest text-foreground">Sessions</h3>
             <p className="text-muted-foreground">{data.day ? `${formatDay(data.day)} · ` : ""}Successful {metric === "total" ? "sessions" : `${metric} times`}. Each bar is a count.</p>
           </div>
-          <Distribution values={samples} color={color} format={formatMs} noun="Sessions" />
+          <Distribution values={samples} color={color} unit="ms" noun="Sessions" />
         </div>
       </section>
     </div>}
@@ -231,7 +224,7 @@ function ThroughputSection({ data, color }: { data: ProviderThroughput | null; c
   const visible = useMemo(() => filterDatesToRange(dates, activeRange.days, dates[0] ?? "1970-01-01"), [activeRange.days, dates]);
   const samples = metric === "aps" ? data?.actionsPerSecond ?? [] : metric === "task" ? data?.taskMs ?? [] : data?.screenshotMs ?? [];
   const stats = summary(samples);
-  const format = metric === "aps" ? (value: number) => value.toFixed(2) : formatMs;
+  const unit: Unit = metric === "aps" ? "rate" : "ms";
   const rows = visible.map((date) => {
     const point = data?.points.find((item) => item.date === date);
     const triple = !point ? null : metric === "aps" ? point.actionsPerSecond : metric === "task" ? point.taskMs : point.screenshotMs;
@@ -241,6 +234,7 @@ function ThroughputSection({ data, color }: { data: ProviderThroughput | null; c
     const action: ActionPercentiles | undefined = data?.actions[type];
     return { action: AGENT_ACTION_LABELS[type], value: action && action.samples > 0 ? action[view] : null };
   });
+  const actionAxis = durationAxis(actionRows.flatMap((row) => row.value == null ? [] : [row.value]));
   return <section id="throughput" className="mb-12 scroll-mt-24">
     <BenchmarkSectionHeader chart title="Browser Throughput" description={data ? `Showing ${visible.length} run ${visible.length === 1 ? "date" : "dates"} from the ${activeRange.label.toLowerCase()}.` : "No throughput runs for this provider."} controls={data ? <RangeButtons range={range} setRange={setRange} benchmark="browser-throughput" /> : undefined} />
     {data && <div className={styles.charts}>
@@ -250,9 +244,9 @@ function ThroughputSection({ data, color }: { data: ProviderThroughput | null; c
             <h3 className="text-[0.72rem] font-semibold uppercase tracking-widest text-foreground">{THROUGHPUT_METRICS.find((item) => item.key === metric)?.label}</h3>
             <p className="text-muted-foreground">{data.runs ? `${((data.successes / data.runs) * 100).toFixed(1)}% success · ${data.successes}/${data.runs} sessions${data.day ? ` · ${formatDay(data.day)}` : ""}` : "No measured sessions on this day."} {metric === "aps" ? "Higher is better." : "Lower is better."}</p>
             <MetricButtons label="Throughput metric" value={metric} options={THROUGHPUT_METRICS} onChange={(key) => { setMetric(key); track("history_metric_selected", { benchmark: "browser-throughput", metric: key }); }} />
-            <MetricButtons label="Percentile" value={view} options={(["median", "p95", "p99"] as const).map((key) => ({ key, label: `${key === "median" ? "Median" : key.toUpperCase()} ${stats[key] == null ? "—" : format(stats[key])}` }))} onChange={(key) => { setView(key); track("percentile_selected", { benchmark: "browser-throughput", percentile: key }); }} />
+            <MetricButtons label="Percentile" value={view} options={(["median", "p95", "p99"] as const).map((key) => ({ key, label: `${key === "median" ? "Median" : key.toUpperCase()} ${stats[key] == null ? "—" : formatValue(unit, stats[key])}` }))} onChange={(key) => { setView(key); track("percentile_selected", { benchmark: "browser-throughput", percentile: key }); }} />
           </div>
-          <SeriesLine rows={rows} color={color} metricLabel={THROUGHPUT_METRICS.find((item) => item.key === metric)?.label ?? "Throughput"} format={format} />
+          <SeriesLine rows={rows} color={color} metricLabel={THROUGHPUT_METRICS.find((item) => item.key === metric)?.label ?? "Throughput"} unit={unit} />
         </div>
       </section>
       <section>
@@ -261,7 +255,7 @@ function ThroughputSection({ data, color }: { data: ProviderThroughput | null; c
             <h3 className="text-[0.72rem] font-semibold uppercase tracking-widest text-foreground">{metric === "screenshot" ? "Screenshot actions" : "Sessions"}</h3>
             <p className="text-muted-foreground">{data.day ? `${formatDay(data.day)} · ` : ""}{metric === "screenshot" ? "Successful screenshots." : "Successful sessions."} Each bar is a count.</p>
           </div>
-          <Distribution values={samples} color={color} format={format} noun={metric === "screenshot" ? "Screenshots" : "Sessions"} />
+          <Distribution values={samples} color={color} unit={unit} noun={metric === "screenshot" ? "Screenshots" : "Sessions"} />
         </div>
       </section>
       <section data-chart-span="row">
@@ -274,8 +268,11 @@ function ThroughputSection({ data, color }: { data: ProviderThroughput | null; c
             <BarChart data={actionRows} margin={{ left: 0, right: 8, top: 8 }}>
               <CartesianGrid vertical={false} strokeDasharray="2 2" />
               <XAxis dataKey="action" tickLine={false} axisLine={false} tickMargin={8} />
-              <YAxis tickLine={false} axisLine={false} tickMargin={8} width={56} domain={domain(actionRows.flatMap((row) => row.value == null ? [] : [row.value]), (max) => max >= 1000 ? 100 : 10)} tickFormatter={(value) => formatMs(Number(value))} />
-              <ChartTooltip content={<ChartTooltipContent formatter={(value) => formatMs(Number(value))} />} />
+              <YAxis tickLine={false} axisLine={false} tickMargin={8} width={60} domain={actionAxis.domain} ticks={actionAxis.ticks} interval={0} tickFormatter={(value) => actionAxis.format(Number(value))} />
+              <ChartTooltip content={<ChartTooltipContent formatter={(value) => <div className="flex w-full items-center justify-between gap-4">
+                <span className="text-muted-foreground">{view === "median" ? "Median" : view.toUpperCase()}</span>
+                <span className="font-mono font-medium tabular-nums text-foreground">{formatDuration(Number(value))}</span>
+              </div>} />} />
               <Bar dataKey="value" fill={color} isAnimationActive={false} radius={2} />
             </BarChart>
           </ChartContainer>
@@ -291,7 +288,7 @@ function ProxySection({ data, color, slug }: { data: ProviderProxy; color: strin
   const dates = data.history.map((day) => day.date);
   const activeRange = HISTORY_RANGES.find((option) => option.key === range) ?? HISTORY_RANGES[0];
   const visible = useMemo(() => filterDatesToRange(dates, activeRange.days, dates[0] ?? "1970-01-01"), [activeRange.days, dates]);
-  const format = metric === "cost" ? formatCost : (value: number) => `${(value / 1000).toFixed(2)}s`;
+  const unit: Unit = metric === "cost" ? "usd" : "ms";
   const rows = (() => {
     const plotted: { label: string; value: number | null; gap?: boolean }[] = [];
     let previousKey: string | null = null;
@@ -318,7 +315,7 @@ function ProxySection({ data, color, slug }: { data: ProviderProxy; color: strin
             <p className="text-muted-foreground">{metric === "cost" ? "Estimated cost per successful GET." : "Median latency by run date. Lower is better."}</p>
             <MetricButtons label="Proxy metric" value={metric} options={PROXY_METRICS} onChange={(key) => { setMetric(key); track("history_metric_selected", { benchmark: "proxy-performance", metric: key }); }} />
           </div>
-          {rows.some((row) => row.value != null) ? <SeriesLine rows={rows} color={color} metricLabel={PROXY_METRICS.find((item) => item.key === metric)?.label ?? "Proxy"} format={format} /> : <p className="py-16 text-center text-sm text-muted-foreground">No measured downloads in this range.</p>}
+          {rows.some((row) => row.value != null) ? <SeriesLine rows={rows} color={color} metricLabel={PROXY_METRICS.find((item) => item.key === metric)?.label ?? "Proxy"} unit={unit} /> : <p className="py-16 text-center text-sm text-muted-foreground">No measured downloads in this range.</p>}
         </div>
       </section>
       <section>

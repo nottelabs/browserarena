@@ -11,6 +11,7 @@ import { HISTORY_RANGES, rangeStartDate, type HistoryRangeKey } from "@/lib/hist
 import { proxyProviderColor } from "@/lib/proxy-violin";
 import type { ProxyHistoryDay } from "@/lib/proxy-get-history";
 import { proxyHistoryChartData, proxyRollingAverage } from "@/lib/proxy-rolling-average";
+import { durationAxis, formatDuration } from "@/lib/chart-scale";
 
 const METRICS = [
   { key: "medianGetMs", label: "Complete GET" },
@@ -22,7 +23,7 @@ const buttonStyle = (active: boolean) => `rounded-[3px] border px-3 py-1.5 text-
   ? "border-foreground bg-foreground text-background"
   : "border-foreground/25 bg-background text-muted-foreground hover:border-foreground/50 hover:text-foreground"}`;
 const dayLabel = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-const formatValue = (value: number, metric: Metric) => metric === "costPerSuccessUsd" ? `$${value.toFixed(5)}` : `${(value / 1000).toFixed(2)} s`;
+const formatValue = (value: number, metric: Metric) => metric === "costPerSuccessUsd" ? `$${value.toFixed(5)}` : formatDuration(value);
 
 export function ProxyHistoryChart({ days, dates, selectedDate, country, countryName, sort, workloadChangeDates, simulated, compact = false, rollingWindow = 0, basePath = "/test", sectioned = false }: {
   days: ProxyHistoryDay[]; dates: string[]; selectedDate: string; country: string; countryName: string;
@@ -47,6 +48,7 @@ export function ProxyHistoryChart({ days, dates, selectedDate, country, countryN
   const chart = proxyHistoryChartData(days, metric, rollingWindow || 1);
   const chartData = chart.data.filter(d => String(d.date) >= start && String(d.date) <= end);
   const metricDays = visibleDays.filter(d => d.providers.some(p => p[metric] !== null));
+  const latencyAxis = metric === "costPerSuccessUsd" ? null : durationAxis(chartData.flatMap(row => chart.series.map(line => row[line.dataKey])).filter((value): value is number => typeof value === "number"));
   const chooseDate = (date: string) => {
     const query = new URLSearchParams({ country, date });
     if (basePath !== "/proxies") { query.set("benchmark", "proxy-get"); query.set("demo", simulated ? "1" : "0"); }
@@ -90,7 +92,7 @@ export function ProxyHistoryChart({ days, dates, selectedDate, country, countryN
       <LineChart data={chartData} margin={{ left: 0, right: 20, top: 12, bottom: 8 }} accessibilityLayer>
         <CartesianGrid vertical={false} strokeDasharray="2 2" />
         <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={10} minTickGap={24} tickFormatter={date => String(date).slice(5).replace("-", "/")} padding={{ left: 16, right: 16 }} />
-        <YAxis width={metric === "costPerSuccessUsd" ? 78 : 52} tickLine={false} axisLine={false} tickMargin={8} domain={[0, "auto"]} tickFormatter={value => metric === "costPerSuccessUsd" ? `$${Number(value).toFixed(4)}` : `${(Number(value) / 1000).toFixed(1)}s`} />
+        <YAxis width={metric === "costPerSuccessUsd" ? 78 : 60} tickLine={false} axisLine={false} tickMargin={8} domain={latencyAxis?.domain ?? [0, "auto"]} ticks={latencyAxis?.ticks} tickFormatter={value => latencyAxis ? latencyAxis.format(Number(value)) : `$${Number(value).toFixed(4)}`} />
         <ReferenceLine x={selectedDate} stroke="var(--foreground)" strokeOpacity={0.3} strokeDasharray="3 3" />
         <ChartTooltip content={({ active, label }) => {
           const day = visibleDays.find(d => d.date === label);

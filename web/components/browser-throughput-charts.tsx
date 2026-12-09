@@ -6,6 +6,7 @@ import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, type Cha
 import { BenchmarkSectionHeader } from "@/components/benchmarks/section-header";
 import styles from "@/components/benchmarks/benchmark.module.css";
 import { track } from "@/lib/analytics";
+import { durationAxis, formatDuration, niceAxis } from "@/lib/chart-scale";
 import { filterDatesToRange, HISTORY_RANGES, isIsolatedPoint, type HistoryRangeKey } from "@/lib/history-range";
 import {
   AGENT_ACTION_LABELS,
@@ -42,9 +43,7 @@ const formatDateLabel = (ymd: string) => {
   return month && day ? `${month}/${day}` : ymd;
 };
 
-const formatMs = (value: number) => value >= 1000 ? `${(value / 1000).toFixed(2)}s` : `${Math.round(value)} ms`;
-
-const formatMetric = (metric: HistoryMetric, value: number) => metric === "aps" ? value.toFixed(2) : formatMs(value);
+const formatMetric = (metric: HistoryMetric, value: number) => metric === "aps" ? value.toFixed(2) : formatDuration(value);
 
 function tripleValue(triple: Triple | null, view: View): number | null {
   if (!triple || triple.samples === 0) return null;
@@ -55,13 +54,6 @@ function historyValue(point: ThroughputHistoryPoint, metric: HistoryMetric, view
   if (metric === "aps") return tripleValue(point.actionsPerSecond, view);
   if (metric === "task") return tripleValue(point.taskMs, view);
   return tripleValue(point.screenshotMs, view);
-}
-
-function latencyDomain(values: number[]): [number, number] {
-  const max = Math.max(0, ...values);
-  if (!Number.isFinite(max) || max <= 0) return [0, 1];
-  const step = max >= 1000 ? 100 : max >= 100 ? 10 : 0.1;
-  return [0, Math.ceil((max * 1.08) / step) * step];
 }
 
 export function BrowserThroughputCharts({
@@ -107,6 +99,9 @@ export function BrowserThroughputCharts({
   }), [metric, series, view, visibleDates]);
 
   const lineValues = lineData.flatMap((row) => series.map((provider) => row[provider.provider])).filter((value): value is number => typeof value === "number");
+  const lineAxis = metric === "aps"
+    ? { ...niceAxis(lineValues), format: (value: number) => String(Number(value.toFixed(2)) || 0) }
+    : durationAxis(lineValues);
   const showDots = visibleDates.length <= 14;
 
   const barData = useMemo(() => AGENT_ACTION_TYPES.map((type) => {
@@ -118,6 +113,7 @@ export function BrowserThroughputCharts({
     return row;
   }), [providers, view]);
   const barValues = barData.flatMap((row) => providers.map((provider) => row[provider.provider])).filter((value): value is number => typeof value === "number");
+  const barAxis = durationAxis(barValues);
   const percentile = view === "median" ? "Median" : view.toUpperCase();
 
   return <div className={`${styles.charts} mt-12`}>
@@ -137,7 +133,7 @@ export function BrowserThroughputCharts({
           <LineChart data={lineData} margin={{ left: 0, right: 16, top: 8 }}>
             <CartesianGrid vertical={false} strokeDasharray="2 2" />
             <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
-            <YAxis tickLine={false} axisLine={false} tickMargin={8} width={56} domain={latencyDomain(lineValues)} tickFormatter={(value) => formatMetric(metric, Number(value))} />
+            <YAxis tickLine={false} axisLine={false} tickMargin={8} width={60} domain={lineAxis.domain} ticks={lineAxis.ticks} interval={0} tickFormatter={(value) => lineAxis.format(Number(value))} />
             <ChartTooltip content={({ active, payload }) => {
               const rows = (payload ?? []).filter((item) => typeof item.value === "number").sort((a, b) => Number(b.value) - Number(a.value));
               if (!active || rows.length === 0) return null;
@@ -184,7 +180,7 @@ export function BrowserThroughputCharts({
           <BarChart data={barData} margin={{ left: 0, right: 8, top: 8 }}>
             <CartesianGrid vertical={false} strokeDasharray="2 2" />
             <XAxis dataKey="action" tickLine={false} axisLine={false} tickMargin={8} />
-            <YAxis tickLine={false} axisLine={false} tickMargin={8} width={52} domain={latencyDomain(barValues)} tickFormatter={(value) => formatMs(Number(value))} />
+            <YAxis tickLine={false} axisLine={false} tickMargin={8} width={60} domain={barAxis.domain} ticks={barAxis.ticks} interval={0} tickFormatter={(value) => barAxis.format(Number(value))} />
             <ChartTooltip content={({ active, payload, label }) => {
               const rows = (payload ?? []).filter((item) => typeof item.value === "number").sort((a, b) => Number(a.value) - Number(b.value));
               if (!active || rows.length === 0) return null;
@@ -193,7 +189,7 @@ export function BrowserThroughputCharts({
                 {rows.map((item) => <div key={String(item.dataKey)} className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-[2px]" style={{ backgroundColor: item.color }} />
                   <span className="min-w-0 flex-1 text-muted-foreground">{String(config[String(item.dataKey)]?.label ?? item.dataKey ?? "")}</span>
-                  <span className="font-mono font-medium tabular-nums">{formatMs(Number(item.value))}</span>
+                  <span className="font-mono font-medium tabular-nums">{formatDuration(Number(item.value))}</span>
                 </div>)}
               </div>;
             }} />
