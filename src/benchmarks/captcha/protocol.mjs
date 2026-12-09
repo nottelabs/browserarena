@@ -1,7 +1,7 @@
 // Providers with a native CAPTCHA solver. Providers without one are listed, with the
 // reason, in web/lib/captcha-data.ts and are never run.
 export const PROVIDERS = ["kernel", "browserbase", "browser-use", "steel", "notte",
-  "hyperbrowser", "anchorbrowser", "browserless", "tilion"];
+  "hyperbrowser", "anchorbrowser", "browserless", "tilion", "string"];
 // Run by the daily publisher (scripts/run-captcha-and-publish.sh). Left out until
 // their accounts can serve a daily campaign:
 // - tilion: no TILION_API_KEY on the US West runner, so preflight fails;
