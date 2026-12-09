@@ -26,10 +26,11 @@ Create session → Connect via CDP → Navigate page → Release session
 | AWS us-east-1 | t3.micro | linux x64 | v20.20.0 |
 | AWS us-west-1 | t3.micro | linux x64 | v18.20.8 |
 | AWS us-east-2 | t3.medium | linux x64 | v22.23.5 |
+| AWS us-west-2 | t3.small | linux x64 | v22.22.2 |
 
 The us-east-2 runner benchmarks Browser Use from the same region as its browsers. Browser Use's results come from us-east-2 since 2026-11-13; earlier days were run from us-east-1.
 
-A us-west-2 runner benchmarks Lightpanda from the same region as its browsers (`uswest.cloud.lightpanda.io` is in us-west-2). Its results are published under `regions/us-west-2/results/` and are not on the leaderboard yet; Lightpanda's leaderboard numbers still come from us-west-1.
+The us-west-2 runner benchmarks Lightpanda from the same region as its browsers (`uswest.cloud.lightpanda.io` is in us-west-2). Lightpanda's results come from us-west-2 since 2026-12-08; earlier days were run from us-west-1.
 
 ### Providers
 
@@ -44,6 +45,7 @@ A us-west-2 runner benchmarks Lightpanda from the same region as its browsers (`
 | Anchor Browser | us-east-1 | [anchorbrowser.io](https://www.anchorbrowser.io) |
 | Browser Use | us-east-2 | [browser-use.com](https://www.browser-use.com) |
 | Lightpanda | us-west-2 | [lightpanda.io](https://lightpanda.io) |
+| String | Azure eastus2 | [usestring.ai](https://usestring.ai) |
 
 Missing a provider? [Open a PR](https://github.com/nottelabs/browserarena/pulls).
 
@@ -224,7 +226,7 @@ Daily results are produced by `scripts/run-and-publish.sh`, which runs one bench
 0 3 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-east
 0 21 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-east --benchmark browser-throughput --concurrency 1
 
-# us-west-1 box (Notte, Lightpanda, Browserless, TinyFish), staggered 1h to avoid push races
+# us-west-1 box (Notte, Browserless, TinyFish), staggered 1h to avoid push races
 0 4 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-west
 0 6 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-west --benchmark browser-throughput --concurrency 1
 
@@ -232,8 +234,7 @@ Daily results are produced by `scripts/run-and-publish.sh`, which runs one bench
 30 2 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-east-2
 30 20 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-east-2 --benchmark browser-throughput --concurrency 1
 
-# us-west-2 box (Lightpanda), outside the us-west-1 box's Lightpanda runs so the
-# two never share the Lightpanda account at once
+# us-west-2 box (Lightpanda), offset from the us-west-1 runs
 0 3 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-west-2
 0 9 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-west-2 --benchmark browser-throughput --concurrency 1
 ```
@@ -281,9 +282,9 @@ Notte session release 26ms -> 1.07s (41.2x) since 2026-09-05
 
 Use the `www.` host: the apex 307-redirects, and monitors that don't follow redirects misread the 307.
 
-A metric only counts as regressed when **2 of the last 3 run-days** exceed the baseline by **both** 1.5x and 50ms. That combination is what separates a sustained step change from a one-day spike; a day-over-day check fires on the noise and still misses the real thing. `.github/workflows/regression-alert.yml` posts open/close events to Slack, deduped so one incident is one message.
+A metric only counts as regressed when **2 of the last 3 run-days** exceed the baseline by **both** 1.5x and 50ms. That combination is what separates a sustained step change from a one-day spike; a day-over-day check fires on the noise and still misses the real thing. A latency jump of 2x and 300ms on a single run opens a breach the same day, and an open breach is reported again when it gets 1.5x and 100ms worse than its worst day so far. `.github/workflows/regression-alert.yml` posts these events to Slack, deduped so one incident is one message, plus one per escalation.
 
-See [docs/regression-detection.md](docs/regression-detection.md) for the thresholds, the calibration against real history, and why there is deliberately no fast path below 24 hours.
+See [docs/regression-detection.md](docs/regression-detection.md) for the thresholds, the calibration against real history, and why the one-day fast path exists.
 
 ## Analytics
 

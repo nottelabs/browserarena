@@ -26,7 +26,7 @@ test("registers, estimates Basic overage and rejects proxy use before an API cal
   assert.ok(resolveProvider(" Cloudbrowser ") instanceof CloudbrowserProvider);
   assert.deepEqual(getRequiredEnvVarsForProvider("cloudbrowser"), ["CLOUDBROWSER_API_KEY"]);
   const provider = new CloudbrowserProvider();
-  assert.equal(provider.computeCost(1_800), 0.04);
+  assert.equal(provider.computeCost(1_800), 0.03);
   globalThis.fetch = async () => assert.fail("proxy benchmark must not create a Cloudbrowser instance");
   await assert.rejects(() => provider.create({ proxyCountry: "US" }), /country selection/);
 });

@@ -13,6 +13,7 @@ export type ProviderName =
   | "BROWSERLESS"
   | "TINYFISH"
   | "CLOUDBROWSER"
+  | "STRING"
   | "CLOUDFLARE"
   | "AWS_AGENTCORE";
 
@@ -41,6 +42,8 @@ export interface RecordingResult {
   data: Buffer;
   format: "mp4" | "json" | "m3u8";
   extension: string;
+  /** Additional recorded tabs, using provider-assigned filename suffixes. */
+  additionalFiles?: { data: Buffer; extension: string }[];
 }
 
 export interface ProviderClient {
@@ -66,6 +69,8 @@ export interface ProviderClient {
   /** Provider-metered traffic, when available after release. */
   getProxyBytes?(id: string): Promise<number | null>;
 
+  /** Reject recording requests before creating sessions when set. */
+  readonly recordingUnsupportedReason?: string;
   /** Called before CDP connect to begin recording (only needed for providers with explicit start). */
   startRecording?(sessionId: string): Promise<string | void>;
   /** Called after session work is done but before release (only for explicit stop). */

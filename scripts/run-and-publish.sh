@@ -25,8 +25,7 @@
 # Browser Use's browsers. It is the only region that benchmarks Browser Use.
 #
 # --region us-west-2 runs Lightpanda from its own EC2 in us-west-2, next to
-# Lightpanda's browsers. It writes under regions/us-west-2/results/, which the
-# website does not read, so the leaderboard keeps using the us-west-1 runs.
+# Lightpanda's browsers. It is the only region that benchmarks Lightpanda.
 
 set -euo pipefail
 
@@ -62,9 +61,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$REGION" in
-  us-east) PROVIDERS="steel,kernel,kernel-headful,hyperbrowser,anchorbrowser,browserbase,tilion,cloudflare,aws-agentcore" ;;
+  us-east) PROVIDERS="steel,kernel,kernel-headful,hyperbrowser,anchorbrowser,browserbase,tilion,cloudflare,aws-agentcore,string" ;;
   us-east-2) PROVIDERS="browser-use" ;;
-  us-west) PROVIDERS="notte,lightpanda,browserless,tinyfish" ;;
+  us-west) PROVIDERS="notte,browserless,tinyfish" ;;
   us-west-2) PROVIDERS="lightpanda" ;;
   staging) PROVIDERS="notte-staging" ;;
   "")      echo "[ERROR] --region us-east|us-east-2|us-west|us-west-2|staging required" >&2; exit 2 ;;
@@ -118,7 +117,6 @@ repo_slug() {
 RESULTS_REPO="$REPO_ROOT"
 # Directory the CLI writes results/ under, inside RESULTS_REPO.
 RESULTS_ROOT="$REPO_ROOT"
-[[ "$REGION" == "us-west-2" ]] && RESULTS_ROOT="$REPO_ROOT/regions/us-west-2"
 if [[ "$REGION" == "staging" ]]; then
   RESULTS_REPO="${STAGING_RESULTS_DIR:-$REPO_ROOT/../browserarena-staging-results}"
   if ! results_top="$(git -C "$RESULTS_REPO" rev-parse --show-toplevel 2>/dev/null)"; then
@@ -209,6 +207,7 @@ for p in "${PROV_LIST[@]}"; do
     tinyfish)        v="${TINYFISH_API_KEY:-}" ;;
     cloudflare)      v="${CLOUDFLARE_API_TOKEN:-}" ;;
     aws-agentcore)   v="${AWS_REGION:-}" ;;
+    string)          v="${STRING_API_KEY:-}" ;;
     *) echo "[ERROR] unknown provider in region map: $p" >&2; exit 2 ;;
   esac
   [[ -n "$v" ]] && have_any=1

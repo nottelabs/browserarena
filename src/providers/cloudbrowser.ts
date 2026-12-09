@@ -6,7 +6,7 @@ import { requireEnv } from "../utils/env.js";
 import { msSince, nowNs } from "../utils/time.js";
 
 const API_BASE = "https://cloudbrowser.tv/api/v1";
-const BASIC_OVERAGE_PER_HOUR = 0.08;
+const BASIC_OVERAGE_PER_HOUR = 0.06;
 const REQUEST_TIMEOUT_MS = 15_000;
 const OPERATION_TIMEOUT_MS = 180_000;
 const POLL_INTERVAL_MS = 250;

@@ -54,6 +54,9 @@ export function stagingBaselineCheck(points: HistoricalProviderPoint[], date: st
     history,
     { provider: STAGING_PROVIDER, displayName: "Notte staging", concurrency },
     new Date(`${date}T23:59:59.999Z`),
+    // The daily summary reads 2 of 3 runs only; the one-day fast path is for
+    // production's Slack alerts.
+    { fastPath: false },
   );
   const total = health.metrics.find((m) => m.metric === "total");
   return {

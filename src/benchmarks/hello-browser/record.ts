@@ -13,6 +13,7 @@ export async function runRecordedSession(
     onPage?: (page: Page) => Promise<void>;
   }
 ) {
+  if (provider.recordingUnsupportedReason) throw new Error(provider.recordingUnsupportedReason);
   fs.mkdirSync(outDir, { recursive: true });
 
   console.error(`[RECORD] provider=${provider.name} url=${url}`);
@@ -89,8 +90,11 @@ export async function runRecordedSession(
   console.error(`[RECORD] Downloading recording...`);
   const result = await provider.downloadRecording(id, recordingId);
   const date = new Date().toISOString().slice(0, 10);
-  const filename = `${date}${result.extension}`;
-  const outPath = path.join(outDir, filename);
-  fs.writeFileSync(outPath, result.data);
-  console.error(`[RECORD] Saved ${result.format} recording to ${outPath} (${(result.data.length / 1024).toFixed(1)} KB)`);
+  const recordingDir = provider.name === "BROWSERBASE" ? path.join(outDir, encodeURIComponent(id)) : outDir;
+  fs.mkdirSync(recordingDir, { recursive: true });
+  for (const file of [result, ...(result.additionalFiles ?? [])]) {
+    const outPath = path.join(recordingDir, `${date}${file.extension}`);
+    fs.writeFileSync(outPath, file.data);
+    console.error(`[RECORD] Saved ${result.format} recording to ${outPath} (${(file.data.length / 1024).toFixed(1)} KB)`);
+  }
 }

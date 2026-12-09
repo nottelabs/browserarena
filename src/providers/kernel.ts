@@ -60,7 +60,7 @@ export class KernelProvider implements ProviderClient {
   readonly name = "KERNEL";
   readonly proxyCountries = PROXY_COUNTRIES;
   private proxySessions = new KernelProxySessions();
-  private _replayId: string | null = null;
+  readonly recordingUnsupportedReason = "Headless Kernel does not support recording; use --provider=kernel-headful with --record";
 
   computeCost(seconds: number): number {
     const perHour = 0.06;
@@ -68,6 +68,7 @@ export class KernelProvider implements ProviderClient {
   }
 
   async create(opts?: SessionOptions): Promise<ProviderSession> {
+    if (opts?.recording) throw new Error(this.recordingUnsupportedReason);
     if (opts?.proxyCountry) return this.proxySessions.create(true, opts.proxyCountry);
     const created = await (await getClient()).browsers.create({ headless: true });
     const id = created.session_id;
@@ -80,41 +81,16 @@ export class KernelProvider implements ProviderClient {
     await this.proxySessions.release(id);
   }
 
-  async startRecording(sessionId: string): Promise<string> {
-    const client = await getClient();
-    const replay = await client.browsers.replays.start(sessionId);
-    this._replayId = replay.replay_id;
-    return replay.replay_id;
+  async startRecording(_sessionId: string): Promise<string> {
+    throw new Error(this.recordingUnsupportedReason);
   }
 
-  async stopRecording(sessionId: string, recordingId?: string): Promise<void> {
-    const client = await getClient();
-    const rid = recordingId || this._replayId;
-    if (!rid) throw new Error("No Kernel replay_id to stop");
-    await client.browsers.replays.stop(rid, { id_or_name: sessionId });
+  async stopRecording(_sessionId: string, _recordingId?: string): Promise<void> {
+    throw new Error(this.recordingUnsupportedReason);
   }
 
-  async downloadRecording(sessionId: string, recordingId?: string): Promise<RecordingResult> {
-    const client = await getClient();
-    const rid = recordingId || this._replayId;
-    if (!rid) throw new Error("No Kernel replay_id to download");
-
-    const maxAttempts = 20;
-    const delayMs = 3000;
-
-    for (let i = 0; i < maxAttempts; i++) {
-      try {
-        const response = await client.browsers.replays.download(rid, { id_or_name: sessionId });
-        const blob = await response.blob();
-        const buf = Buffer.from(await blob.arrayBuffer());
-        if (buf.length > 0) return { data: buf, format: "mp4", extension: ".mp4" };
-      } catch {
-        // replay may still be processing
-      }
-      console.error(`[RECORDING] Kernel replay not ready yet, retrying in ${delayMs / 1000}s...`);
-      await new Promise((r) => setTimeout(r, delayMs));
-    }
-    throw new Error("Kernel replay not available after max retries");
+  async downloadRecording(_sessionId: string, _recordingId?: string): Promise<RecordingResult> {
+    throw new Error(this.recordingUnsupportedReason);
   }
 }
 

@@ -21,8 +21,7 @@ export function installCancellation(controller, source = process) {
   return () => { for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) source.off(signal, stop); };
 }
 
-// The hCaptcha demo navigates on its own once its callback has a verdict. A probe that
-// lands in that navigation reads the page that follows instead of failing the attempt.
+// A probe that lands in the hCaptcha callback navigation or the reload after a PerimeterX solve reads the next page instead of failing.
 const NAVIGATING = /Execution context was destroyed|Cannot find context with specified id/i;
 async function settled(page, read) {
   try { return await read(); }
@@ -36,7 +35,8 @@ async function settled(page, read) {
 // Read-only page facts. Probes never click a widget, read a solution or write an answer.
 export async function observe(page, fixture) {
   const callback = fixture.type === "hcaptcha" && fixture.success;
-  const state = await bounded(callback ? settled(page, () => read(page, fixture)) : read(page, fixture));
+  const navigates = callback || fixture.type === "perimeterx";
+  const state = await bounded(navigates ? settled(page, () => read(page, fixture)) : read(page, fixture));
   if (fixture.type === "hcaptcha" && !callback) {
     const verdict = siteverifyFromHtml(state.siteverifyHtml);
     delete state.siteverifyHtml;
@@ -250,7 +250,7 @@ export async function attempt(task, config, deps) {
       throw new Error("Create returned an invalid session ID or CDP URL");
     signal?.throwIfAborted();
     row.stage = "connect";
-    browser = await chromium.connectOverCDP(session.cdpUrl, { timeout: 30_000 });
+    browser = await chromium.connectOverCDP(session.cdpUrl, { timeout: 30_000, ...(session.headers && { headers: session.headers }) });
     const context = browser.contexts()[0];
     if (!context) throw new Error("Provider supplied no browser context");
     page = context.pages()[0] ?? await context.newPage();

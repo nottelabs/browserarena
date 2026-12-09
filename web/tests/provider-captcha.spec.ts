@@ -10,7 +10,9 @@ test("CAPTCHA provider links open the provider's CAPTCHA section", async ({ page
   const href = await link.getAttribute("href");
   expect(href).toMatch(/^\/provider\/[a-z-]+#captcha$/);
   await link.click();
-  await expect(page).toHaveURL(new RegExp(`${href}$`));
+  // A provider page that is not cached yet renders on first visit, which takes
+  // about five seconds on a CI runner; the default 5s limit sits right on it.
+  await expect(page).toHaveURL(new RegExp(`${href}$`), { timeout: 15_000 });
   const section = page.locator("#captcha");
   await expect(section.getByRole("region", { name: /CAPTCHA results by type$/ })).toBeVisible();
   // Sections stream in after navigation; the page still scrolls to the hash.

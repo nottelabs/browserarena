@@ -12,7 +12,7 @@ const NOTTE_UNIT: UnitPricing = { ratePerHour: 0.01, billing: "per_minute", mini
 const PRICING: Record<string, { unit: UnitPricing }> = {
   // Basic overage, excluding the monthly subscription and included hours.
   CLOUDBROWSER: {
-    unit: { ratePerHour: 0.08, billing: "per_second", minimumSeconds: 0, perSessionCreationFee: 0 },
+    unit: { ratePerHour: 0.06, billing: "per_second", minimumSeconds: 0, perSessionCreationFee: 0 },
   },
   NOTTE: { unit: NOTTE_UNIT },
   // Team-only staging rows (/internal) are priced like production Notte.
@@ -55,6 +55,10 @@ const PRICING: Record<string, { unit: UnitPricing }> = {
   },
   CLOUDFLARE: {
     unit: { ratePerHour: 0.09, billing: "per_second", minimumSeconds: 0, perSessionCreationFee: 0 },
+  },
+  // $0.12/hour of session time, metered continuously with no minimum (usestring.ai/pricing).
+  STRING: {
+    unit: { ratePerHour: 0.12, billing: "per_second", minimumSeconds: 0, perSessionCreationFee: 0 },
   },
   // Billed on CPU and memory actually used; this is the 1 vCPU / 4 GB ceiling.
   AWS_AGENTCORE: {
