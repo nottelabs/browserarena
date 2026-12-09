@@ -207,6 +207,7 @@ for p in "${PROV_LIST[@]}"; do
     tinyfish)        v="${TINYFISH_API_KEY:-}" ;;
     cloudflare)      v="${CLOUDFLARE_API_TOKEN:-}" ;;
     aws-agentcore)   v="${AWS_REGION:-}" ;;
+    string)          v="${STRING_API_KEY:-}" ;;
     *) echo "[ERROR] unknown provider in region map: $p" >&2; exit 2 ;;
   esac
   [[ -n "$v" ]] && have_any=1
