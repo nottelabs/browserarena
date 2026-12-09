@@ -264,8 +264,8 @@ ID=$(aws ec2 describe-instances --region us-west-1 \
 aws ec2-instance-connect ssh --region us-west-1 --instance-id "$ID" --os-user ubuntu --connection-type eice
 ```
 
-The default is 5 attempts per provider per CAPTCHA type: 210 paid sessions for
-the six daily providers. `DAILY_EXCLUDED` in `protocol.mjs` leaves out Tilion
+The default is 5 attempts per provider per CAPTCHA type: 245 paid sessions for
+the seven daily providers. `DAILY_EXCLUDED` in `protocol.mjs` leaves out Tilion
 (no `TILION_API_KEY` on the runner), Hyperbrowser (out of credits) and
 Browserless (free-plan usage cap) until their accounts can serve a daily
 campaign; a missing key fails preflight. A
