@@ -106,6 +106,9 @@
   outline: none;
 }
 .charts [data-slot="chart"] { height: 260px; margin-top: 12px; }
+/* Side-by-side panels share a row height. A chart under a shorter header
+   grows into the spare height instead of leaving a blank band below it. */
+.charts [data-benchmark-panel]:not([data-benchmark-panel="ranking"]) [data-slot="chart"] { flex: 1 1 260px; height: auto; min-height: 260px; }
 .dashboard button[aria-pressed],
 .dashboard select,
 .dashboard [data-control],
