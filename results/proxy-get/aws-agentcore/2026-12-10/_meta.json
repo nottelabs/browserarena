@@ -4,8 +4,8 @@
   "cloud": "aws",
   "os": "linux x64",
   "node_version": "v22.23.2",
-  "started_at": "2026-12-10T13:00:15.685Z",
-  "finished_at": "2026-12-10T13:45:16.517Z",
+  "started_at": "2026-12-10T17:00:15.660Z",
+  "finished_at": "2026-12-10T17:45:40.350Z",
   "benchmark": "proxy-get",
   "run_id": "daily-proxy-2026-12-10",
   "url": "https://www.browserarena.ai/api/proxy-get/payload",
@@ -21,7 +21,7 @@
     "IN",
     "JP"
   ],
-  "runs": 40,
+  "runs": 50,
   "rate": 10,
   "runId": "daily-proxy-2026-12-10"
 }
