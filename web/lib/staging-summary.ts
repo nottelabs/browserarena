@@ -1,5 +1,5 @@
 /**
- * Daily Slack alert: Notte staging (us-staging.notte.cc, 20:00/21:00 UTC)
+ * Daily Slack alert: Notte staging (us-staging.notte.cc, 20:00/20:15 UTC)
  * against its own history and next to Notte production (04:00/06:00 UTC).
  * Pure: the script loads the numbers and posts; this only formats them and
  * decides whether anything is worth posting. Staging numbers are private, so
@@ -10,6 +10,20 @@
  * Production is therefore compared on step medians only, and only a gross gap
  * is red; staging's own history is the regression check.
  */
+
+/**
+ * First run day from staging's current runner. Staging runs from the us-east-1
+ * box since 2026-12-12, next to staging's servers; earlier days ran from
+ * us-west-1 and measured a different network path. A day is judged only
+ * against days from the same runner, and its footer names the runner it ran on.
+ */
+export const STAGING_HISTORY_START = "2026-12-12";
+
+function runnersNote(date: string): string {
+  return date >= STAGING_HISTORY_START
+    ? "🧪 staging ran 20:00 UTC on us-staging.notte.cc from us-east-1, 🚀 production 04:00 UTC from us-west-1, each next to its servers"
+    : "🧪 staging ran 20:00 UTC on us-staging.notte.cc, 🚀 production 04:00 UTC, same us-west-1 runner";
+}
 
 /** Medians of successful sessions, per lifecycle step. */
 export interface LifecycleSteps {
@@ -309,7 +323,7 @@ export function stagingSummary(input: StagingSummaryInput) {
               `Posted only when something is red · 🔴 vs production: a step ≥${GROSS_RATIO}× and +${GROSS_MS} ms slower, throughput ≤1/${GROSS_RATIO}, success down ≥${SUCCESS_POINTS} pt, or no run · ⚪ no production run · ` +
               "smaller and tail gaps are not compared: staging keeps fewer warm browsers and runs at a busier hour · " +
               "📈 history: 28-run baseline, red when ≥1.5× and +50 ms (or success −5 pt and <95%) on 2 of the last 3 runs · " +
-              "🧪 staging ran 20:00 UTC on us-staging.notte.cc from us-east-1, 🚀 production 04:00 UTC from us-west-1, each next to its servers",
+              runnersNote(input.date),
           }],
         },
         {

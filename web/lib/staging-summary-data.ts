@@ -3,20 +3,14 @@ import type { HistoricalProviderPoint } from "./data-shared";
 import { loadBrowserThroughputLeaderboard } from "./browser-throughput-data";
 import { PROD_PROVIDER, STAGING_PROVIDER } from "./internal-staging";
 import { DEFAULT_CONFIG, evaluateSeries } from "./regression";
-import type { BaselineCheck, LifecycleNumbers, StagingSummaryInput, ThroughputNumbers } from "./staging-summary";
+import { STAGING_HISTORY_START, type BaselineCheck, type LifecycleNumbers, type StagingSummaryInput, type ThroughputNumbers } from "./staging-summary";
 
 // Staging runs c1 only: it keeps fewer warm browsers than c10 needs, so a c10
 // run there measures its pool size, not the code.
 const CONCURRENCY = [1];
 const STAGING_DIR = "notte-staging";
 
-/**
- * First run day from staging's current runner. Staging runs from the us-east-1
- * box since 2026-12-12, next to staging's servers; earlier days ran from
- * us-west-1 and measured a different network path. A day is judged only
- * against days from the same runner.
- */
-export const STAGING_HISTORY_START = "2026-12-12";
+export { STAGING_HISTORY_START };
 
 export interface SummaryLoaders {
   loadLeaderboard: typeof loadLeaderboard;
