@@ -8,6 +8,8 @@ export class SteelProvider implements ProviderClient {
   readonly proxyCountries = PROXY_COUNTRIES;
   private _client: Steel | null = null;
 
+  constructor(private readonly hlsPoll = { intervalMs: 2_000, deadlineMs: 30_000 }) {}
+
   computeCost(seconds: number): number {
     const perHour = 0.1;
     const billedSeconds = Math.max(60, Math.ceil(seconds / 60) * 60);
@@ -44,15 +46,25 @@ export class SteelProvider implements ProviderClient {
 
   async downloadRecording(sessionId: string): Promise<RecordingResult> {
     const apiKey = requireEnv("STEEL_API_KEY");
-    const hlsUrl = `https://api.steel.dev/v1/sessions/${sessionId}/hls`;
-    const res = await fetch(hlsUrl, {
-      headers: { "steel-api-key": apiKey },
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!res.ok) {
-      throw new Error(`Steel HLS fetch failed: HTTP ${res.status} - ${await res.text()}`);
+    const hlsUrl = `https://api.steel.dev/v1/sessions/${encodeURIComponent(sessionId)}/hls`;
+    const deadline = Date.now() + this.hlsPoll.deadlineMs;
+    for (;;) {
+      const remaining = deadline - Date.now();
+      const res = await fetch(hlsUrl, {
+        headers: { "steel-api-key": apiKey },
+        signal: AbortSignal.timeout(Math.max(1_000, Math.min(10_000, remaining))),
+      });
+      const body = await res.text();
+      if (res.ok) {
+        if (!body.startsWith("#EXTM3U")) throw new Error("Steel HLS response is not an m3u8 playlist");
+        return { data: Buffer.from(body, "utf-8"), format: "m3u8", extension: ".m3u8" };
+      }
+      // Steel answers 404 "This session has no recording." (retryable: false) for a few
+      // seconds after release, until the playlist is ready.
+      if (res.status !== 404 || Date.now() + this.hlsPoll.intervalMs > deadline) {
+        throw new Error(`Steel HLS fetch failed: HTTP ${res.status} - ${body}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, this.hlsPoll.intervalMs));
     }
-    const manifest = await res.text();
-    return { data: Buffer.from(manifest, "utf-8"), format: "m3u8", extension: ".m3u8" };
   }
 }
