@@ -10,6 +10,14 @@ import type { BaselineCheck, LifecycleNumbers, StagingSummaryInput, ThroughputNu
 const CONCURRENCY = [1];
 const STAGING_DIR = "notte-staging";
 
+/**
+ * First run day from staging's current runner. Staging runs from the us-east-1
+ * box since 2026-12-12, next to staging's servers; earlier days ran from
+ * us-west-1 and measured a different network path. A day is judged only
+ * against days from the same runner.
+ */
+export const STAGING_HISTORY_START = "2026-12-12";
+
 export interface SummaryLoaders {
   loadLeaderboard: typeof loadLeaderboard;
   loadHistoricalLeaderboard: typeof loadHistoricalLeaderboard;
@@ -47,7 +55,8 @@ async function stagingRanOn(source: ResultsSource, benchmark: string, date: stri
  * has no run on `date`; the summary already reports that run as missed.
  */
 export function stagingBaselineCheck(points: HistoricalProviderPoint[], date: string, concurrency: number): BaselineCheck | null {
-  const history = points.filter((p) => p.date <= date);
+  const currentRunner = date >= STAGING_HISTORY_START;
+  const history = points.filter((p) => p.date <= date && (p.date >= STAGING_HISTORY_START) === currentRunner);
   if (history.at(-1)?.date !== date) return null;
   // End of the run day: replaying a past day judges it as it was then.
   const health = evaluateSeries(

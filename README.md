@@ -240,11 +240,12 @@ Daily results are produced by `scripts/run-and-publish.sh`, which runs one bench
 0 9 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-west-2 --benchmark browser-throughput --concurrency 1
 ```
 
-Notte staging runs on the us-west box too, with the same script, about eight hours before the production Notte run. Its lifecycle run is c1 only: staging keeps fewer warm browsers than c10 needs, so a c10 run there would measure its pool size. `--region staging` runs only `notte-staging` (`https://us-staging.notte.cc`, key `NOTTE_STAGING_API_KEY` in `.env`) and publishes to the private repo [nottelabs/browserarena-staging-results](https://github.com/nottelabs/browserarena-staging-results), cloned next to this checkout (override with `STAGING_RESULTS_DIR`). It refuses to run if that clone is missing or shares this repo's origin, so staging results never reach the public repo. It takes the same checkout lock, so it never overlaps a production run:
+Notte staging runs on the us-east-1 box, next to staging's servers, with the same script, about eight hours before the production Notte run. Days before 2026-12-12 ran from the us-west box; the summary's history check starts on 2026-12-12 (`STAGING_HISTORY_START` in `web/lib/staging-summary-data.ts`). Its lifecycle run is c1 only: staging keeps fewer warm browsers than c10 needs, so a c10 run there would measure its pool size. `--region staging` runs only `notte-staging` (`https://us-staging.notte.cc`, key `NOTTE_STAGING_API_KEY` in `.env`) and publishes to the private repo [nottelabs/browserarena-staging-results](https://github.com/nottelabs/browserarena-staging-results), cloned next to this checkout (override with `STAGING_RESULTS_DIR`). It refuses to run if that clone is missing or shares this repo's origin, so staging results never reach the public repo. It takes the same checkout lock, so it never overlaps a production run:
 
 ```cron
+# us-east-1 box, between its proxy batch (17:00) and its throughput run (21:00)
 0 20 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region staging
-0 21 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region staging --benchmark browser-throughput --concurrency 1
+15 20 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region staging --benchmark browser-throughput --concurrency 1
 ```
 
 The results appear only on the team-only `/internal` page. Its Vercel environment needs `BROWSERARENA_INTERNAL_LINK_SECRET` (at least 32 characters, shared with the Notte console, which links superadmins to it) and `INTERNAL_RESULTS_GITHUB_TOKEN` (read-only access to the private repo). Without a valid session, `/internal` answers 404.

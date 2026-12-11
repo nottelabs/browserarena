@@ -52,9 +52,10 @@ async function InternalView({ concurrency: requested }: { concurrency: number })
         <p className="text-xs uppercase tracking-wide text-muted-foreground">Team only</p>
         <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight">Notte staging vs production</h1>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-          The daily BrowserArena run, with the same settings and the same us-west-1 runner, against{" "}
-          <code className="font-mono">us-staging.notte.cc</code>. Staging runs at 20:00 UTC, about eight hours
-          before the 04:00 UTC production run, so a staging day D comes before production day D+1.
+          The daily BrowserArena run, with the same settings, against{" "}
+          <code className="font-mono">us-staging.notte.cc</code>. Staging runs at 20:00 UTC from the us-east-1
+          runner, next to its servers, about eight hours before the 04:00 UTC production run from us-west-1, so a
+          staging day D comes before production day D+1. Staging days before 2026-12-12 ran from us-west-1.
         </p>
         {!data.stagingConfigured && (
           <p className="mt-3 text-sm text-destructive" role="status">

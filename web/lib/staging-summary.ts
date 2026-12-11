@@ -309,7 +309,7 @@ export function stagingSummary(input: StagingSummaryInput) {
               `Posted only when something is red · 🔴 vs production: a step ≥${GROSS_RATIO}× and +${GROSS_MS} ms slower, throughput ≤1/${GROSS_RATIO}, success down ≥${SUCCESS_POINTS} pt, or no run · ⚪ no production run · ` +
               "smaller and tail gaps are not compared: staging keeps fewer warm browsers and runs at a busier hour · " +
               "📈 history: 28-run baseline, red when ≥1.5× and +50 ms (or success −5 pt and <95%) on 2 of the last 3 runs · " +
-              "🧪 staging ran 20:00 UTC on us-staging.notte.cc, 🚀 production 04:00 UTC, same us-west-1 runner",
+              "🧪 staging ran 20:00 UTC on us-staging.notte.cc from us-east-1, 🚀 production 04:00 UTC from us-west-1, each next to its servers",
           }],
         },
         {

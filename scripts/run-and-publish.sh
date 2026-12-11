@@ -15,9 +15,10 @@
 # write to disjoint provider directories, so simultaneous runs only race on
 # `git push` itself; the retry loop handles that.
 #
-# --region staging runs Notte staging (us-staging.notte.cc) from the us-west
-# box and publishes to the private results repo cloned at STAGING_RESULTS_DIR
-# (default: ../browserarena-staging-results), never to this public repo. It
+# --region staging runs Notte staging (us-staging.notte.cc) from the us-east-1
+# box, next to staging's servers, and publishes to the private results repo
+# cloned at STAGING_RESULTS_DIR (default: ../browserarena-staging-results),
+# never to this public repo. It
 # runs c1 only by default: staging keeps fewer warm browsers than c10 needs, so
 # a c10 run there measures its pool size, not the code.
 #
