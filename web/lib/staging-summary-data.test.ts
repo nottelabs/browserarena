@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { ResultsSource } from "./data";
 import type { HistoricalProviderPoint } from "./data-shared";
-import { loadStagingSummaryInput, stagingBaselineCheck, type SummaryLoaders } from "./staging-summary-data";
+import { loadStagingSummaryInput, STAGING_HISTORY_START, stagingBaselineCheck, type SummaryLoaders } from "./staging-summary-data";
 
 const SOURCE: ResultsSource = { repo: "nottelabs/browserarena-staging-results", branch: "main", token: "t" };
 const URL = "https://staging-console.notte.cc/api/admin/browserarena-internal";
@@ -133,6 +133,24 @@ test("replaying a day ignores later runs, and a day with no staging run is not j
   const points = days(23, (i) => (i < 20 ? 200 : 600));
   assert.equal(stagingBaselineCheck(points, "2026-11-27", 1)!.status, "ok");
   assert.equal(stagingBaselineCheck(points.filter((p) => p.date !== "2026-11-29"), "2026-11-29", 1), null);
+});
+
+test("days from the earlier runner are not a baseline for the current one, and the reverse", () => {
+  // 30 fast days up to the day before the runner change, then 3 slower ones from the new runner.
+  const start = new Date(`${STAGING_HISTORY_START}T00:00:00Z`);
+  const at = (offset: number) => new Date(start.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
+  const points = [
+    ...Array.from({ length: 30 }, (_, i) => point(at(i - 30), 200)),
+    ...Array.from({ length: 3 }, (_, i) => point(at(i), 600)),
+  ];
+  const after = stagingBaselineCheck(points, at(2), 1)!;
+  assert.equal(after.status, "unknown");
+  assert.equal(after.runDays, 3);
+  assert.deepEqual(after.breaches, []);
+  // Replaying the last day before the change still sees its own runner's 30 days.
+  const before = stagingBaselineCheck(points, at(-1), 1)!;
+  assert.equal(before.runDays, 30);
+  assert.equal(before.status, "ok");
 });
 
 test("a history read failure, or a history missing the day's run, fails instead of posting without the check", async () => {

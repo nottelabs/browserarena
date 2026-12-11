@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { stagingSummary, stagingSummaryMessage, type LifecycleSteps, type StagingSummaryInput } from "./staging-summary";
+import { STAGING_HISTORY_START, stagingSummary, stagingSummaryMessage, type LifecycleSteps, type StagingSummaryInput } from "./staging-summary";
 
 const DATE = "2026-11-09";
 const STEPS: LifecycleSteps = { creation: 150, connect: 25, goto: 90, release: 35 };
@@ -39,6 +39,15 @@ test("a healthy day is green, not an alert, with each step in aligned columns", 
   assert.equal(new Set(lines.map((l) => l.indexOf("🟢"))).size, 1);
   assert.doesNotMatch(lifecycle, /p90|c10/);
   assert.match(JSON.stringify(m.blocks), /staging-console\.notte\.cc\/api\/admin\/browserarena-internal/);
+});
+
+test("the footer names the runner the judged day ran on", () => {
+  const footer = (date: string) => {
+    const context = stagingSummaryMessage(input({ date })).blocks.find((b) => b.type === "context") as { elements: { text: string }[] };
+    return context.elements[0]!.text;
+  };
+  assert.match(footer("2026-12-11"), /same us-west-1 runner$/);
+  assert.match(footer(STAGING_HISTORY_START), /from us-east-1, .* from us-west-1, each next to its servers$/);
 });
 
 test("a step is red only when at least 2× and 100 ms slower than production", () => {

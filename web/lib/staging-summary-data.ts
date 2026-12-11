@@ -3,12 +3,14 @@ import type { HistoricalProviderPoint } from "./data-shared";
 import { loadBrowserThroughputLeaderboard } from "./browser-throughput-data";
 import { PROD_PROVIDER, STAGING_PROVIDER } from "./internal-staging";
 import { DEFAULT_CONFIG, evaluateSeries } from "./regression";
-import type { BaselineCheck, LifecycleNumbers, StagingSummaryInput, ThroughputNumbers } from "./staging-summary";
+import { STAGING_HISTORY_START, type BaselineCheck, type LifecycleNumbers, type StagingSummaryInput, type ThroughputNumbers } from "./staging-summary";
 
 // Staging runs c1 only: it keeps fewer warm browsers than c10 needs, so a c10
 // run there measures its pool size, not the code.
 const CONCURRENCY = [1];
 const STAGING_DIR = "notte-staging";
+
+export { STAGING_HISTORY_START };
 
 export interface SummaryLoaders {
   loadLeaderboard: typeof loadLeaderboard;
@@ -47,7 +49,8 @@ async function stagingRanOn(source: ResultsSource, benchmark: string, date: stri
  * has no run on `date`; the summary already reports that run as missed.
  */
 export function stagingBaselineCheck(points: HistoricalProviderPoint[], date: string, concurrency: number): BaselineCheck | null {
-  const history = points.filter((p) => p.date <= date);
+  const currentRunner = date >= STAGING_HISTORY_START;
+  const history = points.filter((p) => p.date <= date && (p.date >= STAGING_HISTORY_START) === currentRunner);
   if (history.at(-1)?.date !== date) return null;
   // End of the run day: replaying a past day judges it as it was then.
   const health = evaluateSeries(
