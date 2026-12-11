@@ -407,8 +407,9 @@ test("five provider presets explicitly enable native solving and disable SDK req
     constructor(options) {
       assert.equal(options.maxRetries, 0);
       this.sessions = { create: async body => { creations.push(body); return { id: "owned-id", connectUrl: "wss://browser.example", websocketUrl: "wss://steel.example?session=1" }; },
-        update: async () => {}, release: async (_id, body, options) => {
-          assert.deepEqual(body, {}); assert.deepEqual(options, { maxRetries: 0, timeout: 30_000 });
+        update: async () => {}, release: async (...args) => {
+          // steel-sdk 0.21+ takes release(id, options); a third argument is ignored.
+          assert.equal(args.length, 2); assert.deepEqual(args[1], { maxRetries: 0, timeout: 30_000 });
         }, captchas: { status: async () => [] } };
       this.browsers = { create: async body => { creations.push(body); return { session_id: "owned-id", cdp_ws_url: "wss://kernel.example" }; }, deleteByID: async () => {} };
     }

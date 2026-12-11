@@ -32,7 +32,7 @@ export function createProviders(load, env = process.env, request = fetch) {
       const data = await client.sessions.create({ solveCaptcha: true, useProxy: true, sessionTimeout: 300_000 });
       return { id: data.id, cdpUrl: data.websocketUrl ? `${data.websocketUrl}&apiKey=${env.STEEL_API_KEY}` : undefined,
         configuration: { solveCaptcha: true, proxy: true },
-        release: () => client.sessions.release(data.id, {}, { maxRetries: 0, timeout: 30_000 }),
+        release: () => client.sessions.release(data.id, { maxRetries: 0, timeout: 30_000 }),
         diagnostics: () => client.sessions.captchas.status(data.id, { maxRetries: 0, timeout: 15_000 }) };
     }
     if (provider === "kernel") {
