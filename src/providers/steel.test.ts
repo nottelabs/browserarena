@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 
 import { SteelProvider } from "./steel.js";
 
@@ -47,19 +48,24 @@ test("waits for the HLS playlist while Steel still answers 404 after release", a
   }
 });
 
-test("gives up with the last 404 once the deadline passes", async () => {
-  const calls = stubFetch([() => new Response(noRecording, { status: 404 })]);
+test("gives up with the last 404 once the 30s deadline passes", async t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  // A plain object, so each attempt settles in microtasks and one setImmediate drains it.
+  const calls = stubFetch([() => ({ ok: false, status: 404, text: async () => noRecording }) as unknown as Response]);
 
-  await assert.rejects(
-    new SteelProvider({ intervalMs: 5, deadlineMs: 40 }).downloadRecording("session-1"),
-    (error: Error) => {
-      assert.match(error.message, /HTTP 404 - .*no recording/);
-      assert.doesNotMatch(error.message, /steel-test-key/);
-      return true;
-    },
-  );
-  assert.ok(calls.length >= 2, `expected a retry, got ${calls.length} call(s)`);
-  assert.ok(calls.length <= 9, `expected at most 9 calls, got ${calls.length}`);
+  let settled = false;
+  const failed = assert.rejects(new SteelProvider().downloadRecording("session-1"), (error: Error) => {
+    assert.match(error.message, /HTTP 404 - .*no recording/);
+    assert.doesNotMatch(error.message, /steel-test-key/);
+    return true;
+  }).finally(() => { settled = true; });
+  while (!settled) {
+    await setImmediate();
+    if (!settled) t.mock.timers.tick(2_000);
+  }
+  await failed;
+  // One request at 0s, then one every 2s up to the 30s deadline.
+  assert.equal(calls.length, 16);
 });
 
 test("does not retry other errors", async () => {
