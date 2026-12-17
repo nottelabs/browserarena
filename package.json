@@ -23,6 +23,7 @@
     "bench": "npm run build && node dist/cli.js",
     "test": "tsx --test src/providers/*.test.ts src/benchmarks/*/*.test.ts src/benchmarks/captcha/*.test.mjs",
     "test:tinyfish": "tsx --test src/integration/tinyfish.test.ts",
+    "test:cloudbrowser": "tsx --test src/integration/cloudbrowser.test.ts",
     "check-regressions": "npm --prefix web run check-regressions --",
     "captcha:export": "tsx src/benchmarks/captcha/export.ts"
   },
