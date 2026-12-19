@@ -458,7 +458,11 @@ test("Hyperbrowser, Anchor, Browserless, String and Tilion presets use native so
   assert.deepEqual([anchor.id, anchor.cdpUrl], ["anchor-id", "wss://anchor.example"]);
   const anchorCreate = requests.find(r => r.url === "https://api.anchorbrowser.io/v1/sessions");
   assert.equal(anchorCreate.options.headers["anchor-api-key"], "anchor-key");
-  assert.equal(anchorCreate.body.browser.captcha_solver.active, true);
+  const text = FIXTURES.find(fixture => fixture.type === "text");
+  const selectors = { image_selector: text.image, input_selector: text.token };
+  assert.deepEqual(anchorCreate.body.browser.captcha_solver, { active: true, ...selectors });
+  const { image_selector, input_selector } = anchor.configuration;
+  assert.deepEqual({ image_selector, input_selector }, selectors);
   assert.equal(anchorCreate.body.browser.extra_stealth.active, true);
   assert.equal(anchorCreate.body.browser.keep_http_cache.active, true);
   assert.equal(anchorCreate.body.browser.adblock.active, false);
