@@ -25,8 +25,14 @@ export class AnchorBrowserProvider implements ProviderClient {
   }
 
   async create(opts?: SessionOptions): Promise<ProviderSession> {
+    // Anchor turns its ad and popup blockers on by default.
+    const blockersOff = { adblock: { active: false }, popup_blocker: { active: false } };
+    let browser: SessionCreateRequestSchema["browser"];
+    if (opts?.proxyCountry) browser = blockersOff;
+    // Lifecycle and throughput sessions need no blockers and no window. A recorded session keeps Anchor's defaults.
+    else if (!opts?.recording) browser = { ...blockersOff, headless: { active: true } };
     const createOpts: SessionCreateRequestSchema = {
-      ...(opts?.proxyCountry ? { browser: { adblock: { active: false }, popup_blocker: { active: false } } } : {}),
+      ...(browser ? { browser } : {}),
       session: {
       ...(opts?.recording ? { recording: { active: true } } : {}),
       ...(opts?.proxyCountry ? { proxy: { active: true, type: "anchor_proxy" as const,
