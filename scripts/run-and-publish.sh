@@ -22,8 +22,8 @@
 # runs c1 only by default: staging keeps fewer warm browsers than c10 needs, so
 # a c10 run there measures its pool size, not the code.
 #
-# --region us-east-2 runs Browser Use from its own EC2 in us-east-2, next to
-# Browser Use's browsers. It is the only region that benchmarks Browser Use.
+# --region us-east-2 runs Browser Use and Anchor Browser from an EC2 in
+# us-east-2, next to their browsers. It is the only region that benchmarks them.
 #
 # --region us-west-2 runs Lightpanda from its own EC2 in us-west-2, next to
 # Lightpanda's browsers. It is the only region that benchmarks Lightpanda.
@@ -62,8 +62,8 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$REGION" in
-  us-east) PROVIDERS="steel,kernel,kernel-headful,hyperbrowser,anchorbrowser,browserbase,tilion,cloudflare,aws-agentcore,string,specstream" ;;
-  us-east-2) PROVIDERS="browser-use" ;;
+  us-east) PROVIDERS="steel,kernel,kernel-headful,hyperbrowser,browserbase,tilion,cloudflare,aws-agentcore,string,specstream" ;;
+  us-east-2) PROVIDERS="browser-use,anchorbrowser" ;;
   us-west) PROVIDERS="notte,browserless,tinyfish" ;;
   us-west-2) PROVIDERS="lightpanda" ;;
   staging) PROVIDERS="notte-staging" ;;
