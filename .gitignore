@@ -15,6 +15,7 @@ recordings/
 .vercel
 .next/
 web/.results-index.json
+web/.results-history/
 TODO.md
 
 # Certificates / private keys

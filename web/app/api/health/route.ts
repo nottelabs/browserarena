@@ -15,8 +15,9 @@ import { loadHealthReport, type HealthStatus } from "@/lib/regression";
 import { captureApiRequest } from "@/lib/posthog-server";
 
 /**
- * Request-time evaluation. `results/` is traced into the lambda bundle, so the
- * `fs` read works here; what we specifically need is the *clock*. A dead cron
+ * Request-time evaluation. The history is summarized at build time and bundled
+ * (lib/results-history.ts), so a check needs no network; what we specifically
+ * need is the *clock*. A dead cron
  * produces no commit, so no rebuild — a build-time clock could never notice
  * its own data going stale.
  */

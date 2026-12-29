@@ -44,4 +44,6 @@ test("functions fetch lifecycle and throughput results instead of bundling them"
   }
   const benchmarksApi = await tracedFiles(path.join(APP_DIR, "api/benchmarks/route.js.nft.json"));
   expect(benchmarksApi).toContain(path.resolve(".results-index.json"));
+  const healthApi = await tracedFiles(path.join(APP_DIR, "api/health/route.js.nft.json"));
+  expect(healthApi).toContain(path.resolve(".results-history/hello-browser-c1.json"));
 });

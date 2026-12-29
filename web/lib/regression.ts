@@ -591,11 +591,11 @@ export function evaluateHistory(
 }
 
 /**
- * Loads history off disk (or the GitHub fallback) and evaluates it.
+ * Loads history and evaluates it.
  *
- * `results/` is traced into the Vercel lambda bundle — verified via
- * `.next/server/app/api/**\/*.nft.json`, which lists ~3k `results/` files — so
- * this works at request time and the clock is the request's, not the build's.
+ * Deployed functions bundle the history summarized at build time
+ * (lib/results-history.ts), but the verdict is computed at request time, so the
+ * clock is the request's, not the build's.
  * That matters: a dead cron produces no commit, so no rebuild, so a build-time
  * clock could never notice its own data aging.
  */
