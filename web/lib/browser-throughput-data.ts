@@ -7,6 +7,7 @@
  */
 
 import { fetchFromGitHub, getResultsDir, listFromGitHub, PUBLIC_RESULTS_SOURCE, type ResultsSource } from "./data";
+import { readResultsHistory } from "./results-history";
 import { resultsStoreFor, type ResultsStore } from "./results-store";
 import { calendarDates } from "./history-range";
 import { HIDDEN_PROVIDER_IDS, PROVIDERS_BY_ID } from "./providers";
@@ -258,10 +259,11 @@ export async function loadBrowserThroughputHistory(concurrency = 1, source?: Res
   const cached = remoteHistoryCache.get(concurrency);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 
-  const entry = {
-    expiresAt: Infinity,
-    value: store ? loadHistoryFromStore(store, concurrency) : loadHistoryFromGitHub(concurrency),
+  const loadRemote = async () => {
+    if (!store) return loadHistoryFromGitHub(concurrency);
+    return readResultsHistory<ThroughputHistory>(BENCHMARK, concurrency) ?? loadHistoryFromStore(store, concurrency);
   };
+  const entry = { expiresAt: Infinity, value: loadRemote() };
   remoteHistoryCache.delete(concurrency);
   remoteHistoryCache.set(concurrency, entry);
   if (remoteHistoryCache.size > REMOTE_HISTORY_CACHE_LIMIT) {
