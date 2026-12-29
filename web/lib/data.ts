@@ -3,6 +3,7 @@ import path from "path";
 import { getMedianCostUsd, getPricePerHour, getPerSessionFee } from "./pricing";
 import { HIDDEN_PROVIDER_IDS, PROVIDERS_BY_ID } from "./providers";
 import { hasSuccessfulRuns, sortRanked } from "./ranking";
+import { readResultsHistory } from "./results-history";
 import { fsResultsStore, resultsStoreFor, type ResultsStore } from "./results-store";
 
 export type {
@@ -806,6 +807,8 @@ export async function loadHistoricalLeaderboard(
   }
   const result = (async () => {
     if (source) return loadHistoricalLeaderboardFromGitHub(benchmark, concurrency, source, strict);
+    const built = store?.kind === "remote" ? readResultsHistory<HistoricalLeaderboardResult>(benchmark, concurrency ?? 1) : null;
+    if (built) return built;
     if (store) return loadHistoricalLeaderboardFromStore(store, benchmark, concurrency);
     return loadHistoricalLeaderboardFromGitHub(benchmark, concurrency);
   })();

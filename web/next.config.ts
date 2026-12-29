@@ -37,8 +37,9 @@ const nextConfig: NextConfig = {
     "/api/captcha": ["../results/captcha/*.json"],
     "/provider/*": ["../results/captcha/*.json"],
     // Lists the lifecycle and throughput files that deployed functions fetch
-    // from GitHub at this commit (lib/results-store.ts).
-    "/*": [".results-index.json"],
+    // from GitHub at this commit (lib/results-store.ts), and their daily
+    // history, summarized at build time (lib/results-history.ts).
+    "/*": [".results-index.json", ".results-history/*.json"],
   },
   // Deployed functions read these results from GitHub instead: proxy-get from
   // the published branch, lifecycle and throughput at the built commit. Bundled,
