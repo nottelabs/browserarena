@@ -167,6 +167,15 @@ export const PROVIDERS: ProviderInfo[] = [
     description: "Live web data engine and cloud browser sessions for AI agents",
     marketed: false,
   },
+  {
+    // Billed per GB rather than per hour, so it has no entry in pricing.ts.
+    id: "CLEARCOTE",
+    displayName: "Clearcote",
+    url: "https://www.clearcotelabs.com",
+    logo: "/logos/clearcote.svg",
+    description: "Anti-detect Chromium browsers in the cloud, residential proxy included",
+    marketed: false,
+  },
 ];
 
 export const PROVIDERS_BY_ID: Record<string, ProviderInfo> = Object.fromEntries(
