@@ -36,3 +36,9 @@ test("TinyFish bills $0.002 per started minute", () => {
   assert.equal(getMedianCostUsd("TINYFISH", [30_000]), 0.002);
   assert.equal(getMedianCostUsd("TINYFISH", [90_000]), 0.004);
 });
+
+test("Cloudbrowser estimates published Basic/Pro overage at $0.06/hr", () => {
+  assert.equal(getPricePerHour("CLOUDBROWSER"), 0.06);
+  assert.equal(getPerSessionFee("CLOUDBROWSER"), null);
+  assert.equal(getMedianCostUsd("CLOUDBROWSER", [1_800_000]), 0.03);
+});

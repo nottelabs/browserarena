@@ -12,6 +12,7 @@ import { BrowserlessProvider } from "./browserless.js";
 import { CloudflareProvider } from "./cloudflare.js";
 import { AwsAgentCoreProvider } from "./aws-agentcore.js";
 import { TinyFishProvider } from "./tinyfish.js";
+import { CloudbrowserProvider } from "./cloudbrowser.js";
 import { StringProvider } from "./string.js";
 import { SpecStreamProvider } from "./specstream.js";
 
@@ -35,6 +36,7 @@ export function getRequiredEnvVarsForProvider(name: string): string[] {
     return ["LIGHTPANDA_API_KEY"];
   if (key === "browserless") return ["BROWSERLESS_API_KEY"];
   if (key === "tinyfish") return ["TINYFISH_API_KEY"];
+  if (key === "cloudbrowser") return ["CLOUDBROWSER_API_KEY"];
   if (key === "string") return ["STRING_API_KEY"];
   if (key === "cloudflare" || key === "cf")
     return ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"];
@@ -68,6 +70,7 @@ export function resolveProvider(name: string): ProviderClient {
   if (key === "lightpanda" || key === "lp") return new LightpandaProvider();
   if (key === "browserless") return new BrowserlessProvider();
   if (key === "tinyfish") return new TinyFishProvider();
+  if (key === "cloudbrowser") return new CloudbrowserProvider();
   if (key === "string") return new StringProvider();
   if (key === "cloudflare" || key === "cf") return new CloudflareProvider();
   if (key === "aws-agentcore" || key === "agentcore")
