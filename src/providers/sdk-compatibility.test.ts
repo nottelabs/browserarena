@@ -44,10 +44,16 @@ async function fixture(t: TestContext, anchorKey = "anchor-key") {
   return { anchor, hyper, requests, fail: () => { status = 503; }, malform: () => { malformed = true; } };
 }
 
-test("Anchor v1 preserves lifecycle defaults, authentication, release and binary recordings", async t => {
+test("Anchor v1 sends its lifecycle preset and preserves authentication, release and binary recordings", async t => {
   const { anchor, requests } = await fixture(t);
   assert.deepEqual(await anchor.create(), { id: "anchor-session", cdpUrl: "ws://anchor.local" });
-  assert.deepEqual(requests.at(-1), { method: "POST", path: "/v1/sessions", body: { session: {} }, key: "anchor-key" });
+  assert.deepEqual(requests.at(-1), { method: "POST", path: "/v1/sessions", key: "anchor-key", body: {
+    browser: { adblock: { active: false }, popup_blocker: { active: false }, headless: { active: true } },
+    session: {},
+  } });
+  // A recorded session keeps Anchor's defaults: headful, blockers on.
+  await anchor.create({ recording: true });
+  assert.deepEqual(requests.at(-1)!.body, { session: { recording: { active: true } } });
   await anchor.release("anchor-session");
   assert.deepEqual(requests.at(-1), { method: "DELETE", path: "/v1/sessions/anchor-session", body: null, key: "anchor-key" });
   assert.deepEqual(await anchor.downloadRecording("anchor-session"), { data: video, format: "mp4", extension: ".mp4" });
