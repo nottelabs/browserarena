@@ -81,7 +81,7 @@ export const PROVIDERS: ProviderInfo[] = [
     displayName: "Anchor Browser",
     url: "https://www.anchorbrowser.io",
     logo: PROVIDER_LOGO_SRC.ANCHORBROWSER,
-    browserRegion: "us-east-1",
+    browserRegion: "us-east-2",
     description: "Cloud browser service",
     marketed: true,
   },

@@ -30,6 +30,8 @@ Create session → Connect via CDP → Navigate page → Release session
 
 The us-east-2 runner benchmarks Browser Use from the same region as its browsers. Browser Use's results come from us-east-2 since 2026-11-13; earlier days were run from us-east-1.
 
+It also benchmarks Anchor Browser, whose API, CDP endpoint (`connect.anchorbrowser.io`) and browsers are in us-east-2. Anchor Browser's earlier days were run from us-east-1; each day's `_meta.json` records the runner's region.
+
 The us-west-2 runner benchmarks Lightpanda from the same region as its browsers (`uswest.cloud.lightpanda.io` is in us-west-2). Lightpanda's results come from us-west-2 since 2026-12-08; earlier days were run from us-west-1.
 
 ### Providers
@@ -42,7 +44,7 @@ The us-west-2 runner benchmarks Lightpanda from the same region as its browsers 
 | Steel | us-east-1 | [steel.dev](https://www.steel.dev) |
 | Kernel | us-east-1 | [kernel.sh](https://www.kernel.sh) |
 | Hyperbrowser | us-east-1 | [hyperbrowser.ai](https://www.hyperbrowser.ai) |
-| Anchor Browser | us-east-1 | [anchorbrowser.io](https://www.anchorbrowser.io) |
+| Anchor Browser | us-east-2 | [anchorbrowser.io](https://www.anchorbrowser.io) |
 | Browser Use | us-east-2 | [browser-use.com](https://www.browser-use.com) |
 | Lightpanda | us-west-2 | [lightpanda.io](https://lightpanda.io) |
 | String | Azure eastus2 | [usestring.ai](https://usestring.ai) |
@@ -223,7 +225,7 @@ Or deploy directly on Railway:
 Daily results are produced by `scripts/run-and-publish.sh`, which runs one benchmark for one region's providers (c1 + c10 by default, except TinyFish at c1; 100 measured sessions per concurrency level), stages only that region's `results/` slice, and pushes to `main`. Four EC2 boxes share the script; the cron lines differ in `--region`, and the browser throughput benchmark is a second invocation offset from the first:
 
 ```cron
-# us-east-1 box (Steel, Kernel, Hyperbrowser, Anchor Browser)
+# us-east-1 box (Steel, Kernel, Hyperbrowser)
 0 3 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-east
 0 21 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-east --benchmark browser-throughput --concurrency 1
 
@@ -231,7 +233,7 @@ Daily results are produced by `scripts/run-and-publish.sh`, which runs one bench
 0 4 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-west
 0 6 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-west --benchmark browser-throughput --concurrency 1
 
-# us-east-2 box (Browser Use), offset from the us-east-1 runs
+# us-east-2 box (Browser Use, Anchor Browser), offset from the us-east-1 runs
 30 2 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-east-2
 30 20 * * * /home/ubuntu/browserarena/scripts/run-and-publish.sh --region us-east-2 --benchmark browser-throughput --concurrency 1
 
