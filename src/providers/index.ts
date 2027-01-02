@@ -14,6 +14,7 @@ import { AwsAgentCoreProvider } from "./aws-agentcore.js";
 import { TinyFishProvider } from "./tinyfish.js";
 import { StringProvider } from "./string.js";
 import { SpecStreamProvider } from "./specstream.js";
+import { ClearcoteProvider } from "./clearcote.js";
 
 export function getRequiredEnvVarsForProvider(name: string): string[] {
   const key = name.trim().toLowerCase();
@@ -41,6 +42,7 @@ export function getRequiredEnvVarsForProvider(name: string): string[] {
   // Credentials come from the standard AWS chain, which may not use env vars.
   if (key === "aws-agentcore" || key === "agentcore") return ["AWS_REGION"];
   if (key === "specstream") return ["SPECSTREAM_API_KEY"];
+  if (key === "clearcote") return ["CLEARCOTE_API_KEY"];
   throw new Error(`Unknown provider: ${name}`);
 }
 
@@ -73,5 +75,6 @@ export function resolveProvider(name: string): ProviderClient {
   if (key === "aws-agentcore" || key === "agentcore")
     return new AwsAgentCoreProvider();
   if (key === "specstream") return new SpecStreamProvider();
+  if (key === "clearcote") return new ClearcoteProvider();
   throw new Error(`Unknown provider: ${name}`);
 }

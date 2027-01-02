@@ -15,7 +15,8 @@ export type ProviderName =
   | "STRING"
   | "CLOUDFLARE"
   | "AWS_AGENTCORE"
-  | "SPECSTREAM";
+  | "SPECSTREAM"
+  | "CLEARCOTE";
 
 export type ProviderSession = {
   id: string;
