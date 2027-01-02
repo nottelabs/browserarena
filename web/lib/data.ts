@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { getMedianCostUsd, getPricePerHour, getPerSessionFee } from "./pricing";
 import { HIDDEN_PROVIDER_IDS, PROVIDERS_BY_ID } from "./providers";
+import { hasSuccessfulRuns, sortRanked } from "./ranking";
 import { readResultsHistory } from "./results-history";
 import { fsResultsStore, resultsStoreFor, type ResultsStore } from "./results-store";
 
@@ -1071,26 +1072,24 @@ export async function loadLeaderboard(
           ? "p90TotalMs"
           : "totalTimeMs";
 
-  if (sortBy === "latency") {
-    stats.sort((a, b) => (a[totalKey] as number) - (b[totalKey] as number));
-  } else if (sortBy === "reliability") {
-    stats.sort((a, b) => {
+  const compare = (a: ProviderStats, b: ProviderStats): number => {
+    if (sortBy === "reliability") {
       if (b.successRate !== a.successRate) return b.successRate - a.successRate;
-      return (a[totalKey] as number) - (b[totalKey] as number);
-    });
-  } else if (sortBy === "price") {
-    stats.sort((a, b) => {
+    } else if (sortBy === "price") {
       const ca = a.pricePerHour ?? Infinity;
       const cb = b.pricePerHour ?? Infinity;
       if (ca !== cb) return ca - cb;
       const fa = a.perSessionFee ?? 0;
       const fb = b.perSessionFee ?? 0;
       if (fa !== fb) return fa - fb;
-      return (a[totalKey] as number) - (b[totalKey] as number);
-    });
-  } else {
-    stats.sort((a, b) => (a[totalKey] as number) - (b[totalKey] as number));
-  }
+    }
+    return (a[totalKey] as number) - (b[totalKey] as number);
+  };
+  // A provider with no successful run has no timings, so its totals of 0
+  // would sort it first. It goes after the others, in name order, unranked.
+  const sorted = sortRanked(stats, hasSuccessfulRuns, compare, (a, b) =>
+    a.displayName.localeCompare(b.displayName)
+  );
   // Assign ranks with ties: providers sharing the same sort value get the same rank
   const getSortValue = (s: ProviderStats): number => {
     if (sortBy === "price") {
@@ -1104,8 +1103,12 @@ export async function loadLeaderboard(
     return s[totalKey] as number;
   };
   let currentRank = 1;
-  stats.forEach((s, i) => {
-    if (i > 0 && getSortValue(s) !== getSortValue(stats[i - 1])) {
+  sorted.forEach((s, i) => {
+    if (!hasSuccessfulRuns(s)) {
+      s.rank = 0;
+      return;
+    }
+    if (i > 0 && getSortValue(s) !== getSortValue(sorted[i - 1])) {
       currentRank = i + 1;
     }
     s.rank = currentRank;
@@ -1137,5 +1140,5 @@ export async function loadLeaderboard(
     metadata.dateRange = dateRange;
   }
 
-  return { providers: stats, metadata };
+  return { providers: sorted, metadata };
 }
